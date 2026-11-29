@@ -6504,6 +6504,8 @@ a:hover .mark-needle,
 
 .tile-typing-error,
 .row-typing-error {
+  position: relative;
+  z-index: 2;
   font-size: 10.5px;
   font-weight: 700;
   color: #dc2626;

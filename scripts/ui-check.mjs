@@ -98,9 +98,9 @@ const overflow = (page) =>
     let worst = -Infinity;
     let worstName = "";
     for (const s of [".tile-typing-hint", ".tile-typing-done", ".tile-typing-prompt",
-                     ".tile-typing-done-line", ".tile-typing-close", ".tile-typing-reveal",
-                     ".row-typing-hint", ".row-typing-done", ".row-typing-prompt",
-                     ".row-typing-done-line", ".row-typing-reveal"]) {
+      ".tile-typing-done-line", ".tile-typing-close", ".tile-typing-reveal",
+      ".row-typing-hint", ".row-typing-done", ".row-typing-prompt",
+      ".row-typing-done-line", ".row-typing-reveal"]) {
       for (const el of document.querySelectorAll(s)) {
         const r = el.getBoundingClientRect();
         if (r.height <= 0) continue;
@@ -137,19 +137,17 @@ async function typingChecks(page, pageErrors, { target, forbiddenHint, expectGra
   const fitOpen = await overflow(page);
   check(`${label}: open state fits the card`, fitOpen !== null && fitOpen.overflow <= 1, JSON.stringify(fitOpen));
 
-  // A deliberately wrong first character.
+  // A deliberately wrong first character immediately clears to start + hides target.
   await page.locator("input.tile-typing-input, input.row-typing-input").first().focus();
-  await page.keyboard.type("qz");
-  await page.waitForTimeout(250);
-  const wrong = await promptText(page);
-  const cells = await page.evaluate(() =>
-    [...document.querySelectorAll(".tile-typing-prompt span, .row-typing-prompt span")].slice(0, 3)
-      .map((s) => `${s.textContent || " "}|${s.className || "-"}`),
-  );
-  check(`${label}: wrong keystrokes print the learner's own letters`, wrong?.startsWith("qz"), JSON.stringify(cells));
+  await page.keyboard.type("q");
+  await page.waitForTimeout(200);
+  const afterWrongVal = await page.locator("input.tile-typing-input, input.row-typing-input").first().inputValue();
+  const promptAfterWrong = await promptText(page);
+  const errBanner = (await page.locator(".tile-typing-error, .row-typing-error").first().textContent()) ?? "";
+  check(`${label}: wrong keystroke clears input back to start`, afterWrongVal === "" && maskedOnly(promptAfterWrong, target), JSON.stringify({ afterWrongVal, errBanner }));
   check(
-    `${label}: the expected letters stay hidden`,
-    !target.slice(0, 4).split("").every((c, i) => wrong?.[i]?.toLowerCase() === c.toLowerCase()),
+    `${label}: wrong notice names own letter and keeps target hidden`,
+    errBanner.includes("'q'") && !lettersOf(target).has(errBanner.toLowerCase()),
   );
 
   // Finish it.
@@ -279,17 +277,19 @@ try {
 
   await navPage.locator('[aria-label^="Luyện gõ"]').first().click();
   await navPage.waitForSelector("input.tile-typing-input", { timeout: 10_000 });
+  // Type valid prefix "lib", then wrong single char 'x' -> must wipe input to "" immediately (miss 1..3)
   for (let m = 1; m <= 3; m += 1) {
-    await navPage.locator("input.tile-typing-input").first().fill("xxxxxxx");
+    await navPage.locator("input.tile-typing-input").first().focus();
+    await navPage.keyboard.type("libx");
     await navPage.waitForTimeout(80);
   }
   const err3 = await navPage.locator(".tile-typing-error").first().textContent();
   const clearedAfterWrong = await navPage.locator("input.tile-typing-input").first().inputValue();
   const labelAfter3 = await navPage.locator(".tile .card-freq-label").first().textContent();
-  await navPage.locator("input.tile-typing-input").first().fill("xxxxxxx");
+  await navPage.keyboard.type("x");
   await navPage.waitForTimeout(80);
   const err4 = await navPage.locator(".tile-typing-error").first().textContent();
-  check("Wrong completed attempt clears input cleanly and demotes only on 4th miss", clearedAfterWrong === "" && !!err3?.includes("3/3") && !!labelAfter3?.includes("Sai 3/3") && !!err4?.includes("Sai quá 3 lần"), `${err3} -> ${err4}`);
+  check("Wrong char wipes input to char 0 and demotes only on 4th miss", clearedAfterWrong === "" && !!err3?.includes("3/3") && !!labelAfter3?.includes("Sai 3/3") && !!err4?.includes("Sai quá 3 lần"), `${err3} -> ${err4}`);
 
   // Pass word and press X: card must remain visible & dimmed (not vanish)
   await navPage.locator("input.tile-typing-input").first().fill(WORD);

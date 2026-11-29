@@ -1,5 +1,5 @@
 import { BookOpen, Coffee, Eye, EyeOff, GraduationCap, Grid3x3, Image as ImageIcon, ImageOff, Keyboard, List, Mic, Search, Shuffle, Sparkles, Volume2, X } from "lucide-react";
-import { clean, promptCells, same, typingDelta } from "../lib/typing";
+import { clean, firstMismatchChar, promptCells, same, typingDelta } from "../lib/typing";
 import { cue } from "../lib/sound";
 import { Galaxy } from "../galaxy/Galaxy";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -995,13 +995,12 @@ function useInlineTyping({
     forceCheck = false,
   ) => {
     if (isSuccess) return;
-    if (!forceCheck) {
-      const d = typingDelta(typedValue, next, target);
-      if (d.total > 0) void cue("key");
-    }
+    const d = forceCheck ? { total: 0, correct: 0 } : typingDelta(typedValue, next, target);
     const normNext = clean(next);
     const normTarget = clean(target);
+
     if (normNext.length >= normTarget.length && same(next.trimEnd(), target)) {
+      if (d.total > 0) void cue("key");
       setTypedValue(next);
       setIsSuccess(true);
       setTypingError(null);
@@ -1012,17 +1011,18 @@ function useInlineTyping({
       return;
     }
 
-    if (
-      (normNext.length >= normTarget.length && next.length > 0) ||
-      (forceCheck && next.trim().length > 0)
-    ) {
+    // Immediate reset on ANY mistyped character (or failed Enter check) so learner re-types from char 0.
+    const mismatch = !forceCheck && d.total > 0 ? firstMismatchChar(next, target) : null;
+    if (mismatch || (forceCheck && next.trim().length > 0)) {
       const res = onMissCard(w.id);
       void cue("wrong");
       setTypedValue("");
+      if (typingInputRef.current) typingInputRef.current.value = "";
+      const wrongHint = mismatch ? `Sai '${mismatch}'` : "Chưa đúng";
       setTypingError(
         res.demoted
           ? `Sai quá 3 lần — lùi mốc ${CARD_STAGE_LABELS[res.memory.stage]}`
-          : `Chưa đúng (${res.memory.misses}/3) — gõ lại`,
+          : `${wrongHint} (${res.memory.misses}/3) — gõ lại từ đầu`,
       );
       requestAnimationFrame(() => followCaret(typingPromptRef.current));
       setTimeout(() => typingInputRef.current?.focus(), 10);
@@ -1030,6 +1030,7 @@ function useInlineTyping({
     }
 
     if (!forceCheck) {
+      if (d.total > 0) void cue("key");
       if (typingError) setTypingError(null);
       setTypedValue(next);
       requestAnimationFrame(() => followCaret(typingPromptRef.current));
@@ -1360,11 +1361,6 @@ function VirtualGrid({
                       ✓ Chính xác!
                     </span>
                   )}
-                  {!isSuccess && typingError && (
-                    <span className="tile-typing-error" role="status">
-                      {typingError}
-                    </span>
-                  )}
                   {!isSuccess && !answerShown && (
                     <span
                       className="tile-typing-reveal"
@@ -1406,6 +1402,11 @@ function VirtualGrid({
                     <X size={12} />
                   </span>
                 </div>
+                {!isSuccess && typingError && (
+                  <div className="tile-typing-error" role="status">
+                    {typingError}
+                  </div>
+                )}
                 {isSuccess && !answerShown ? (
                   <div className="tile-typing-done-line">
                     <span>Đúng {Array.from(clean(target)).length} ký tự.</span>

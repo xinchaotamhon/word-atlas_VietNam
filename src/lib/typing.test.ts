@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clean, same, typingDelta, typingMetrics } from "./typing";
+import { clean, firstMismatchChar, same, typingDelta, typingMetrics } from "./typing";
 
 test("typing counts inserted characters and does not reward deletions", () => {
   assert.deepEqual(typingDelta("", "c", "cat"), { total: 1, correct: 1 });
@@ -99,4 +99,12 @@ test("metrics never emit NaN, Infinity, negatives or accuracy above 100", () => 
   assert.deepEqual(typingMetrics(20, 10, 10, 60000), { accuracy: 100, wpm: 2 });
   assert.deepEqual(typingMetrics(-1, 10, -10, 60000), { accuracy: 0, wpm: 0 });
   assert.deepEqual(typingMetrics(NaN, Infinity, 2, Infinity), { accuracy: 100, wpm: 0 });
+});
+
+test("firstMismatchChar catches immediate single-character typos cleanly", () => {
+  assert.equal(firstMismatchChar("", "We crossed"), null);
+  assert.equal(firstMismatchChar("we cross", "We crossed"), null);
+  assert.equal(firstMismatchChar("We crossee", "We crossed"), "e");
+  assert.equal(firstMismatchChar("We ", "Wecrossed"), "khoảng trắng");
+  assert.equal(firstMismatchChar("café", "café!"), null);
 });

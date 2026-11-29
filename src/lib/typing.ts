@@ -9,6 +9,16 @@ export const clean = (text: string) =>
 export const same = (a: string, b: string) =>
   clean(a).toLowerCase() === clean(b).toLowerCase();
 
+/** Return the first mismatched typed character (via normalized code points), or null if valid prefix. */
+export function firstMismatchChar(typed: string, target: string): string | null {
+  const got = Array.from(clean(typed));
+  const want = Array.from(clean(target));
+  for (let i = 0; i < got.length; i += 1) {
+    if (!same(got[i], want[i] ?? "")) return got[i] === " " ? "khoảng trắng" : got[i];
+  }
+  return null;
+}
+
 /** Use normalized Unicode code points consistently for scoring and highlighting. */
 export function correctCharacterCount(value: string, target: string) {
   const expected = Array.from(clean(target));
