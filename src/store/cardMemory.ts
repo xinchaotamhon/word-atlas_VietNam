@@ -4,9 +4,9 @@
  *
  * Independent of the original FSRS journey (`srs.ts`) so the author's daily loop
  * stays untouched while each Atlas card manages its own hide/review cadence:
- *   - passing advances one step and hides the card until `due`;
- *   - three mistakes automatically demote the card back one stage;
- *   - each card exposes a customizable `pace` slider (0.25x .. 2.0x).
+ *   - passing advances one step and shows the card dimmed until `due` (optional hide toggle);
+ *   - more than 3 mistakes (on the 4th miss) demote the card back one stage;
+ *   - every card exposes a 7-stop draggable frequency bar (6h .. 30d, 0 to reset).
  */
 
 const HOUR_MS = 3_600_000;
@@ -32,8 +32,19 @@ export const CARD_STAGE_LABELS = [
   "30 ngày",
 ] as const;
 
+export const CARD_STAGE_SHORT = [
+  "6h",
+  "1d",
+  "2d",
+  "4d",
+  "7d",
+  "15d",
+  "30d",
+] as const;
+
 export const MAX_CARD_STAGE = CARD_STAGE_MS.length - 1;
-export const MISSES_TO_DEMOTE = 3;
+/** Demote only when errors exceed 3 (on the 4th miss). */
+export const MISSES_TO_DEMOTE = 4;
 
 export interface CardMemory {
   /** Stage index 0..6 corresponding to 6h, 1d, 2d, 4d, 7d, 15d, 30d. */
@@ -84,7 +95,7 @@ export function passCardMemory(
   };
 }
 
-/** Record a mistake; on the 3rd mistake, demote to the previous stage and reset count. */
+/** Record a mistake; after >3 mistakes (on the 4th miss), demote back one stage. */
 export function missCardMemory(
   prev: CardMemory | undefined,
   now: number,
@@ -117,6 +128,32 @@ export function missCardMemory(
       last: now,
     },
   };
+}
+
+/** Clear or directly assign a card's stage on the 0..7 bar (0 resets; 1..7 = 6h..30d). */
+export function setCardStage(
+  prev: CardMemory | undefined,
+  level: number,
+  now: number,
+): CardMemory | undefined {
+  const cleanLevel = Number.isFinite(level) ? Math.min(7, Math.max(0, Math.round(level))) : 0;
+  if (cleanLevel <= 0) return undefined;
+  const stage = clampStage(cleanLevel - 1);
+  const pace = clampPace(prev?.pace ?? 1);
+  return {
+    stage,
+    due: now + stageIntervalMs(stage, pace),
+    pace,
+    misses: 0,
+    reps: Math.max(1, prev?.reps ?? 0),
+    last: now,
+  };
+}
+
+/** 0..7 progress value rendered by the per-card frequency bar (0 = unlearned/reset). */
+export function cardBarLevel(mem: CardMemory | undefined): number {
+  if (!mem || (mem.reps <= 0 && mem.due <= mem.last)) return 0;
+  return clampStage(mem.stage) + 1;
 }
 
 /** Adjust the per-card review pace slider (reschedules `due` if already learned). */

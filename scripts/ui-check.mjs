@@ -77,6 +77,7 @@ async function run(browser, { width, height, view, mode, query }, checks) {
   await page.waitForSelector(`${CARD}, .onboard`, { timeout: 90_000 });
   if (await page.locator(".onboard").count()) await page.locator(".onboard .btn-xl").click();
   await page.waitForSelector(CARD, { timeout: 90_000 });
+  await page.waitForSelector(`${CARD}[data-sentences-ready="1"]`, { timeout: 90_000 });
   await page.locator('[aria-label^="Luyện gõ"]').first().click();
   await page.waitForSelector(".tile-typing-header, .row-typing-hint", { timeout: 30_000 });
   await page.waitForTimeout(200);
@@ -264,6 +265,60 @@ try {
   await navPage.locator('[aria-label="Từ loại"] .chip-btn').nth(1).click();
   await navPage.waitForTimeout(200);
   check("POS filter appends pos=v and keeps mode=daily", navPage.url().includes("pos=v") && navPage.url().includes("mode=daily"), navPage.url());
+
+  // Verify X does NOT hide completed card (stays dimmed), grammar is unpenalized, wrong sentence clears & demotes on 4th miss, and draggable 0..7 bar works
+  await navPage.goto(`${url}/#/atlas?q=${encodeURIComponent(WORD)}`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector(".tile .card-freq-rail input[type='range']", { timeout: 30_000 });
+  const barRange = navPage.locator(".tile .card-freq-rail input[type='range']").first();
+  await barRange.fill("5"); // jump to stage 4 (7 ngay -> value 5)
+  await barRange.dispatchEvent("change");
+  await navPage.waitForTimeout(150);
+  const afterBarLabel = await navPage.locator(".tile .card-freq-label").first().textContent();
+  const staysDimmed = await navPage.locator(".tile.is-mem-done").count();
+  check("Frequency bar 0..7 updates card schedule and keeps card dimmed inline", afterBarLabel?.includes("7 ngày") && staysDimmed >= 1, `${afterBarLabel} / dimmed=${staysDimmed}`);
+
+  await navPage.locator('[aria-label^="Luyện gõ"]').first().click();
+  await navPage.waitForSelector("input.tile-typing-input", { timeout: 10_000 });
+  for (let m = 1; m <= 3; m += 1) {
+    await navPage.locator("input.tile-typing-input").first().fill("xxxxxxx");
+    await navPage.waitForTimeout(80);
+  }
+  const err3 = await navPage.locator(".tile-typing-error").first().textContent();
+  const clearedAfterWrong = await navPage.locator("input.tile-typing-input").first().inputValue();
+  const labelAfter3 = await navPage.locator(".tile .card-freq-label").first().textContent();
+  await navPage.locator("input.tile-typing-input").first().fill("xxxxxxx");
+  await navPage.waitForTimeout(80);
+  const err4 = await navPage.locator(".tile-typing-error").first().textContent();
+  check("Wrong completed attempt clears input cleanly and demotes only on 4th miss", clearedAfterWrong === "" && !!err3?.includes("3/3") && !!labelAfter3?.includes("Sai 3/3") && !!err4?.includes("Sai quá 3 lần"), `${err3} -> ${err4}`);
+
+  // Pass word and press X: card must remain visible & dimmed (not vanish)
+  await navPage.locator("input.tile-typing-input").first().fill(WORD);
+  await navPage.waitForTimeout(200);
+  await navPage.locator(".tile-typing-close").first().click();
+  await navPage.waitForTimeout(200);
+  const countAfterClose = await navPage.locator(".tile").count();
+  const dimmedAfterClose = await navPage.locator(".tile.is-mem-done").count();
+  check("Clicking X keeps completed card visible in dimmed state", countAfterClose >= 1 && dimmedAfterClose >= 1, `tiles=${countAfterClose}, dimmed=${dimmedAfterClose}`);
+
+  // Optional grammar on Câu Hàng ngày: picking wrong option does NOT penalize card misses
+  await navPage.goto(`${url}/#/atlas?mode=daily&q=${encodeURIComponent(SENTENCE_WORD)}`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 30_000 });
+  await navPage.locator('[aria-label^="Luyện gõ"]').first().click();
+  await navPage.waitForSelector("input.tile-typing-input", { timeout: 10_000 });
+  await navPage.locator("input.tile-typing-input").first().fill(SENTENCE);
+  await navPage.waitForTimeout(200);
+  const grammarChoices = await navPage.locator(".tile-grammar-btn").count();
+  for (let i = 0; i < grammarChoices; i += 1) {
+    const cls = (await navPage.locator(".tile-grammar-btn").nth(i).getAttribute("class")) || "";
+    if (!cls.includes("is-wrong")) {
+      await navPage.locator(".tile-grammar-btn").nth(i).click();
+      await navPage.waitForTimeout(80);
+    }
+  }
+  const grammarBanner = await navPage.locator(".tile-grammar-box").first().textContent();
+  const freqLabelDaily = await navPage.locator(".tile .card-freq-label").first().textContent();
+  check("Daily grammar choices never record Sai misses on card memory", !grammarBanner?.includes("Sai ") && !freqLabelDaily?.includes("Sai "), `${grammarBanner} | ${freqLabelDaily}`);
+
   await navPage.goto(`${url}/#/arena`, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await navPage.waitForSelector(".arena-page", { timeout: 30_000 });
   await navPage.locator('.arena-choice-card', { hasText: 'P2P Trực tiếp' }).click();

@@ -8,6 +8,7 @@ import {
   clampStage,
   missCardMemory,
   passCardMemory,
+  setCardStage,
   tuneCardMemory,
 } from "./cardMemory";
 import { idbGet, idbSet } from "./idb";
@@ -373,7 +374,7 @@ export function passAtlasCard(id: string, customPace?: number): CardMemory {
   return next;
 }
 
-/** Record an Atlas card error; automatically demotes one stage after 3 misses. */
+/** Record an Atlas card error; automatically demotes one stage after >3 misses (on the 4th miss). */
 export function missAtlasCard(id: string): { memory: CardMemory; demoted: boolean } {
   const res = missCardMemory(state.progress.atlasMemory[id], Date.now());
   store.progress((p) => ({
@@ -381,6 +382,18 @@ export function missAtlasCard(id: string): { memory: CardMemory; demoted: boolea
     atlasMemory: { ...p.atlasMemory, [id]: res.memory },
   }));
   return res;
+}
+
+/** Directly set an individual card's spaced-review bar stop (0 = reset, 1..7 = 6h..30d). */
+export function setAtlasCardStage(id: string, level: number): CardMemory | undefined {
+  const next = setCardStage(state.progress.atlasMemory[id], level, Date.now());
+  store.progress((p) => {
+    const nextMemory = { ...p.atlasMemory };
+    if (next) nextMemory[id] = next;
+    else delete nextMemory[id];
+    return { ...p, atlasMemory: nextMemory };
+  });
+  return next;
 }
 
 /** Adjust an individual card's spaced-review pace slider (0.25x .. 2.0x). */

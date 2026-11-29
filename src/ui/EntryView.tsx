@@ -6,6 +6,8 @@ import { play } from "../lib/audio";
 import { splitHighlight, splitPair } from "../lib/text";
 import {
   CARD_STAGE_LABELS,
+  CARD_STAGE_SHORT,
+  cardBarLevel,
   clampPace,
   clampStage,
   formatCardStageBadge,
@@ -13,7 +15,7 @@ import {
   stageIntervalMs,
 } from "../store/cardMemory";
 import { formatInterval, isMastered } from "../store/srs";
-import { passAtlasCard, resetAtlasCard, toggleBookmark, tuneAtlasCard, useStore } from "../store/store";
+import { passAtlasCard, resetAtlasCard, setAtlasCardStage, toggleBookmark, tuneAtlasCard, useStore } from "../store/store";
 import { Illustration } from "./Illustration";
 import { Speak } from "./Speak";
 import { VoiceLab } from "./PronounceCheck";
@@ -248,7 +250,32 @@ export function EntryView({ entry, mode = "detail" }: { entry: Entry; mode?: "de
             </div>
             <label className="card-mem-slider">
               <span>
-                Tốc độ lặp lại: <b>{clampPace(atlasMem?.pace ?? 1).toFixed(2).replace(/\.00$/, "")}×</b> (
+                Mức tần suất (kéo thanh để chọn):{" "}
+                <b>
+                  {cardBarLevel(atlasMem) === 0
+                    ? "Chưa học"
+                    : CARD_STAGE_LABELS[cardBarLevel(atlasMem) - 1]}
+                </b>
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={7}
+                step={1}
+                value={cardBarLevel(atlasMem)}
+                onChange={(e) => setAtlasCardStage(entry.id, Number(e.target.value))}
+                aria-label="Chọn mốc lặp lại của thẻ"
+              />
+              <div className="card-mem-ticks" aria-hidden="true">
+                <span>Mới</span>
+                {CARD_STAGE_SHORT.map((s) => (
+                  <span key={s}>{s}</span>
+                ))}
+              </div>
+            </label>
+            <label className="card-mem-slider">
+              <span>
+                Nhịp chi tiết: <b>{clampPace(atlasMem?.pace ?? 1).toFixed(2).replace(/\.00$/, "")}×</b> (
                 {formatDurationVi(stageIntervalMs(clampStage(atlasMem?.stage ?? 0), atlasMem?.pace ?? 1))} ở mốc{" "}
                 {CARD_STAGE_LABELS[clampStage(atlasMem?.stage ?? 0)]})
               </span>
@@ -259,7 +286,7 @@ export function EntryView({ entry, mode = "detail" }: { entry: Entry; mode?: "de
                 step={0.25}
                 value={clampPace(atlasMem?.pace ?? 1)}
                 onChange={(e) => tuneAtlasCard(entry.id, Number(e.target.value))}
-                aria-label="Điều chỉnh thời gian học lại của thẻ"
+                aria-label="Điều chỉnh hệ số nhanh chậm của thẻ"
               />
             </label>
             <div className="card-mem-actions">
