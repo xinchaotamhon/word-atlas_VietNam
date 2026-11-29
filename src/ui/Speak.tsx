@@ -5,28 +5,24 @@ import { play } from "../lib/audio";
 export function Speak({
   url,
   text,
-  accent = "uk",
+  accent,
   label,
   size = "md",
-  rate = 1,
   className = "",
-  kbd,
 }: {
   url: string | null;
   text: string;
-  accent?: "uk" | "us";
+  accent: "uk" | "us";
   label?: React.ReactNode;
-  size?: "sm" | "md" | "lg";
-  rate?: number;
+  size?: "sm" | "md";
   className?: string;
-  kbd?: string;
 }) {
   const [on, setOn] = useState(false);
   const run = async (e: React.MouseEvent) => {
     e.stopPropagation();
     setOn(true);
     try {
-      await play(url, text, accent, rate);
+      await play(url, text, accent);
     } finally {
       setOn(false);
     }
@@ -37,10 +33,10 @@ export function Speak({
       className={`speak speak-${size} ${on ? "is-on" : ""} ${label ? "has-label" : ""} ${className}`}
       onClick={run}
       aria-label={typeof label === "string" ? `Phát âm ${label}` : `Phát âm ${text}`}
-      title={kbd ? `Phát âm (${kbd})` : "Phát âm"}
+      title="Phát âm"
     >
       <span className="speak-icon">
-        <Volume2 size={size === "lg" ? 22 : size === "sm" ? 15 : 18} strokeWidth={1.8} />
+        <Volume2 size={size === "sm" ? 15 : 18} strokeWidth={1.8} />
         <span className="speak-waves" />
       </span>
       {label && <span className="speak-label">{label}</span>}

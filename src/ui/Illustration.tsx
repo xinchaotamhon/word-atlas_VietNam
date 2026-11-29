@@ -10,7 +10,7 @@ const loadedUrls = new Set<string>();
 export function Illustration({
   src,
   word,
-  topic = 0,
+  topic,
   className = "",
   eager = false,
   alt,
@@ -20,7 +20,7 @@ export function Illustration({
 }: {
   src: string | null;
   word: string;
-  topic?: number;
+  topic: number;
   className?: string;
   eager?: boolean;
   alt?: string;

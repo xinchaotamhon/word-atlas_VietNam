@@ -1,31 +1,34 @@
-import { BookOpen, ChevronLeft, ChevronRight, Compass, Github, Keyboard, Moon, Search, Sun, User } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { BookOpen, ChevronLeft, ChevronRight, Compass, Github, Keyboard, Moon, RefreshCw, Search, Sun, Swords, User } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AtlasContext, useAtlas, useEntry } from "./atlas/context";
 import { loadOpenAtlas, loadPrivateAtlas } from "./atlas/data";
 import type { Atlas } from "./atlas/types";
 import { REPO_URL } from "./config";
-import { closeWord, currentLocation, go, openWord, useLocation, type Route } from "./lib/router";
+import { closeWord, currentLocation, go, useLocation, type Route } from "./lib/router";
+import { applyAppUpdate, checkForAppUpdate, type AppVersionInfo } from "./lib/updater";
 import { AtlasPage } from "./pages/Atlas";
 import { About } from "./pages/About";
+import { Arena } from "./pages/Arena";
 import { Learn } from "./pages/Learn";
 import { Me } from "./pages/Me";
 import { Onboarding } from "./pages/Onboarding";
 import { Practice } from "./pages/Practice";
 import { Today } from "./pages/Today";
 import { cue } from "./lib/sound";
-import { store, useStore } from "./store/store";
+import { useMountEffect } from "./lib/useMountEffect";
+import { flush, store, useStore } from "./store/store";
 import { EntryView } from "./ui/EntryView";
 import { AmbienceController, AmbiencePicker } from "./ui/Ambience";
 import { Logo } from "./ui/Logo";
 import { Palette } from "./ui/Palette";
 import { Sheet } from "./ui/Sheet";
-import { Splash } from "./ui/Splash";
 import { Toasts } from "./ui/Toast";
 
 const NAV: { page: Route["page"]; label: string; icon: typeof Compass }[] = [
   { page: "today", label: "Hôm nay", icon: Compass },
   { page: "atlas", label: "Từ điển", icon: BookOpen },
   { page: "practice", label: "Luyện tập", icon: Keyboard },
+  { page: "arena", label: "Đấu trường", icon: Swords },
   { page: "me", label: "Cá nhân", icon: User },
 ];
 
@@ -42,30 +45,37 @@ function useTheme() {
 }
 
 export default function App() {
-  const [atlas, setAtlas] = useState<Atlas | null>(null);
   const [open, setOpen] = useState<Atlas | null>(null);
   const [priv, setPriv] = useState<Atlas | null>(null);
   const [error, setError] = useState<string | null>(null);
   const dataset = useStore((s) => s.settings.dataset);
+  const atlas = dataset === "private" && priv ? priv : open;
+  const syncedDataset = useRef<string | null>(null);
   useTheme();
 
-  useEffect(() => {
+  useMountEffect(() => {
+    let live = true;
     loadOpenAtlas().then(
       (a) => {
+        if (!live) return;
+        syncedDataset.current = a.id;
+        store.useDataset(a.id);
         setOpen(a);
-        if (import.meta.env.DEV) loadPrivateAtlas(a).then(setPriv, () => null);
+        if (import.meta.env.DEV) loadPrivateAtlas(a).then((p) => live && setPriv(p), () => null);
       },
-      (e: Error) => setError(e.message),
+      (e: Error) => live && setError(e.message),
     );
-  }, []);
+    return () => {
+      live = false;
+    };
+  });
 
   useEffect(() => {
-    const next = dataset === "private" && priv ? priv : open;
-    if (next && next !== atlas) {
-      store.useDataset(next.id);
-      setAtlas(next);
+    if (atlas && syncedDataset.current !== atlas.id) {
+      syncedDataset.current = atlas.id;
+      store.useDataset(atlas.id);
     }
-  }, [dataset, open, priv, atlas]);
+  }, [atlas]);
 
   if (error)
     return (
@@ -96,8 +106,27 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
   const onboarded = useStore((s) => s.settings.onboarded);
   const theme = useStore((s) => s.settings.theme);
   const [palette, setPalette] = useState(false);
-  const [splash, setSplash] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<AppVersionInfo | null>(null);
   const focus = route.page === "learn";
+  const hasWordRef = useRef(!!word);
+  hasWordRef.current = !!word;
+
+  useMountEffect(() => {
+    const check = () => {
+      void checkForAppUpdate().then((info) => {
+        if (info) setUpdateInfo(info);
+      });
+    };
+    const timer = window.setTimeout(check, 2500);
+    const onVis = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  });
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -116,8 +145,8 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
   }, [focus]);
 
   useEffect(() => {
-    if (!word) window.scrollTo({ top: 0 });
-  }, [route.page]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!hasWordRef.current) window.scrollTo({ top: 0 });
+  }, [route.page]);
 
   const dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
 
@@ -153,10 +182,25 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
       )}
 
       <main className="main" id="main">
+        {updateInfo && (
+          <div className="update-banner" role="status">
+            <span>
+              Đã có phiên bản mới ({updateInfo.buildId.slice(0, 10)}). Cập nhật ngay để dùng tính năng mới mà vẫn giữ nguyên tiến độ.
+            </span>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => applyAppUpdate(flush)}
+            >
+              <RefreshCw size={14} /> Cập nhật giữ dữ liệu
+            </button>
+          </div>
+        )}
         {route.page === "today" && <Today />}
         {route.page === "atlas" && <AtlasPage route={route} />}
         {route.page === "learn" && <Learn />}
         {route.page === "practice" && <Practice />}
+        {route.page === "arena" && <Arena />}
         {route.page === "me" && <Me privateAvailable={privateAvailable} />}
         {route.page === "about" && <About />}
       </main>
@@ -185,24 +229,22 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
         </nav>
       )}
 
-      <WordSheet id={word} />
-      <Palette open={palette} onClose={() => setPalette(false)} />
-      {!onboarded && route.page !== "about" && !splash && <Onboarding />}
-      {splash && <Splash onDone={() => setSplash(false)} />}
+      {word && <WordSheet id={word} />}
+      {palette && <Palette onClose={() => setPalette(false)} />}
+      {!onboarded && route.page !== "about" && <Onboarding />}
       <Toasts />
       <AmbienceController />
     </div>
   );
 }
 
-function WordSheet({ id }: { id: string | null }) {
+function WordSheet({ id }: { id: string }) {
   const atlas = useAtlas();
-  const opened = id !== null;
-  useEffect(() => {
-    if (opened && store.get().settings.sfx) void cue("page");
-  }, [opened]);
+  useMountEffect(() => {
+    if (store.get().settings.sfx) void cue("page");
+  });
   const { entry, error } = useEntry(id);
-  const ref = id ? atlas.byId.get(id) : undefined;
+  const ref = atlas.byId.get(id);
   const neighbor = useCallback(
     (d: number) => {
       if (!ref) return;
@@ -212,7 +254,6 @@ function WordSheet({ id }: { id: string | null }) {
     [atlas, ref],
   );
   useEffect(() => {
-    if (!id) return;
     const on = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).tagName === "INPUT") return;
       if (e.key === "ArrowLeft") neighbor(-1);
@@ -220,9 +261,9 @@ function WordSheet({ id }: { id: string | null }) {
     };
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
-  }, [id, neighbor]);
+  }, [neighbor]);
   return (
-    <Sheet open={!!id} onClose={closeWord} label={ref ? `Từ vựng ${ref.word}` : "Từ vựng"} wide>
+    <Sheet onClose={closeWord} label={ref ? `Từ vựng ${ref.word}` : "Từ vựng"}>
       {entry ? (
         <EntryView key={entry.id} entry={entry} />
       ) : error ? (
@@ -246,5 +287,3 @@ function WordSheet({ id }: { id: string | null }) {
     </Sheet>
   );
 }
-
-export { openWord };

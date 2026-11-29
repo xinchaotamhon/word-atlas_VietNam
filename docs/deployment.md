@@ -20,7 +20,7 @@ location ^~ /words/ {
 
 ## GitHub Pages
 
-仓库带有 `.github/workflows/pages.yml`。在仓库 Settings → Pages 选择 “GitHub Actions”，然后手动运行 “Deploy to GitHub Pages”。
+仓库带有 `.github/workflows/static.yml`（推送到 `main` 时自动触发，或手动运行 `workflow_dispatch`）。在仓库 Settings → Pages 选择 “GitHub Actions”，构建时会自动传入 `ATLAS_BASE=/word-atlas_VietNam/`。
 
 ## 体积
 

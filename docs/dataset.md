@@ -25,10 +25,11 @@
 
 ## 网页数据 `public/atlas/`
 
-- `index.json`：紧凑索引，`words` 中每行为 `[id, word, zh, ipa, cefrIndex, topicIndex, media]`。`media` 是位标记：`1` 插画、`2` 英音、`4` 美音、`8` 例句朗读。
+- `index.json`：紧凑索引，`words` 中每行为 `[id, word, zh, ipa, cefrIndex, topicIndex, media, pos?]`。`media` 是位标记：`1` 插画、`2` 英音、`4` 美音、`8` 日常例句朗读、`16` 雅思例句朗读（当前含 1,011 条）。
 - `entries/<n>.json`：完整词条，每块 100 条，第 `n` 块对应索引中第 `n*100` 到 `n*100+99` 行。
+- `sentences-daily.json`、`sentences-ielts.json`：按词条 `id` 索引的日常与雅思双语例句表（各 7,298 条）。
 - `img/<id>.webp`（512px）、`thumb/<id>.webp`（256px）。
-- `audio/uk/<id>.mp3`、`audio/us/<id>.mp3`、`audio/ex/<id>.mp3`（`ex[0]` 的朗读）。
+- `audio/uk/<id>.mp3`、`audio/us/<id>.mp3`、`audio/ex/<id>.mp3`（`ex[0]` 朗读，7,298 条）、`audio/ex2/<id>.mp3`（`ex[1]` 朗读，1,011 条）。
 
 媒体覆盖情况以 `index.json` 的位标记为准，不要假设每个词都有全部文件。
 

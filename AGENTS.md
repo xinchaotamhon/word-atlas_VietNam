@@ -71,7 +71,7 @@ Tài liệu này dành cho các AI Agent (Antigravity, Claude, Cursor, Copilot,.
   - Trang Từ điển (`AtlasPage`) hỗ trợ 3 chế độ học qua tham số URL `mode`:
     1. `mode = "word"` (mặc định): Học từ vựng, phiên âm UK, từ loại và nghĩa.
     2. `mode = "daily"`: Học 7.298 câu ví dụ Hàng ngày gắn liền với bức tranh (100% có file ghi âm mp3 bản xứ `audio/ex/`).
-    3. `mode = "ielts"`: Học 7.298 câu ví dụ Ngữ cảnh IELTS học thuật nâng cao (`audio/ex2/` và giọng đọc chuẩn).
+    3. `mode = "ielts"`: Học 7.298 câu ví dụ Ngữ cảnh IELTS học thuật nâng cao (hiện có **1.011** file ghi âm bản xứ `public/atlas/audio/ex2/` có `media` bit 16; **6.287** câu còn lại fallback sang `speechSynthesis` của thiết bị).
   - **Tải dữ liệu bất đồng bộ theo nhu cầu (On-Demand Loading):** Dữ liệu câu chỉ được nạp khi người học bấm chọn tab Câu Hàng ngày hoặc Câu IELTS, hoàn toàn không làm chậm tốc độ tải ban đầu của trang Từ vựng.
   - **Cơ chế Active Recall cho câu:** Khi ở chế độ ẩn, câu tiếng Anh bị che dạng `••••••••••••••••••••••••••••••••••••••••`. Khi bấm con mắt 👁️ hé lộ 1 giây:
     - Câu hiện ra trọn vẹn với từ vựng chính được highlight nổi bật bằng thẻ `<mark className="mark-needle">`.
@@ -201,7 +201,7 @@ Tài liệu này dành cho các AI Agent (Antigravity, Claude, Cursor, Copilot,.
 - **Đo được:** nạp thư viện + model lần đầu **6,2 s**; chép lại một file giọng bản xứ 0,88 s thành **`" Palace."` trong 2,6 s** (`D:\dsh-tmp\asr-proof.mjs`). Đầu-cuối trong app, micro là chính file WAV đó: **`100 · Chuẩn Máy nghe đúng là «palace».`** sau **31 s** kể từ cú bấm đầu tiên, gồm cả lần nạp model đầu tiên (`7/7` kiểm tra).
 - **Ranh giới đã đổi:** giọng nói **không rời khỏi máy** nữa — câu giải thích trong giao diện và trong `Settings.sayConsent` phải nói đúng điều đó (trước đây nói ngược lại vì dùng dịch vụ của trình duyệt).
 - **Bố cục trong thẻ phải vừa thẻ (đo, không đoán):** thẻ từ chỉ cao ~300 px; câu giải thích dài đẩy nút ra ngoài và người dùng chỉ thấy chữ bị cắt (chủ dự án gặp đúng lỗi này: *"là sao nhỉ? bao giờ mới tải xong?"*). Vì vậy trong `compact`:
-  1. **Nút chính là lời giải thích** — nhãn của nó ghi chi phí một lần (`Tải 63 MB & nói`), không có bước đồng ý riêng.
+  1. **Nút chính là lời giải thích** — nhãn của nó ngắn gọn nhưng rõ chi phí (`Bật bộ nghe (tải 1 lần)`), không có bước đồng ý riêng.
   2. Bỏ dòng phiên âm khi mở phần chấm (chữ đã hiện ngay trên đó).
   3. `.say-line.is-clamp` cắt còn 2 dòng (kết quả 3 dòng) và cỡ chữ 11 px.
   4. `ensureReady()` chạy **trước** khi mở micro, nên nút đổi thành `Đang tải x% <tên file>` và thanh tiến độ là thật; trước đây model chỉ nạp **sau** khi ghi âm xong nên nhìn như không có gì xảy ra.

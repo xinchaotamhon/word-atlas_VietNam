@@ -1,11 +1,12 @@
 import { Headphones, Keyboard, RotateCcw, Type } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { prefetch, useAtlas } from "../atlas/context";
 import type { Entry } from "../atlas/types";
 import { play, stopAudio } from "../lib/audio";
 import { cue } from "../lib/sound";
 import { hashSeed, shuffle } from "../lib/text";
 import { clean, correctCharacterCount, same, typingDelta, typingMetrics } from "../lib/typing";
+import { useMountEffect } from "../lib/useMountEffect";
 import { store, useStore } from "../store/store";
 import { AmbiencePicker } from "../ui/Ambience";
 import { Illustration } from "../ui/Illustration";
@@ -112,43 +113,29 @@ export function Practice() {
 }
 
 function TypingRound({ mode, entries, onExit, onAgain }: { mode: Mode; entries: Entry[]; onExit: () => void; onAgain: () => void }) {
-  const atlas = useAtlas();
   const settings = useStore((s) => s.settings);
   const [i, setI] = useState(0);
-  const [value, setValue] = useState("");
   // Running totals live in a ref so every keystroke is counted exactly once.
   const totalsRef = useRef({ typed: 0, correct: 0, accepted: 0, ms: 0 });
   const [totals, setTotals] = useState(totalsRef.current);
   const [done, setDone] = useState(false);
-  const started = useRef<number | null>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const e = entries[i];
-  const target = mode === "word" ? e.w : e.ex[0].en;
+  const advanceTimer = useRef(0);
 
-  useEffect(() => {
-    setValue("");
-    started.current = null;
-    input.current?.focus();
-    if (mode === "dictation") void play(atlas.audio(e, "ex"), e.ex[0].en, settings.accent);
-    if (mode === "word" && settings.autoplay) void play(atlas.audio(e, settings.accent), e.w, settings.accent);
-  }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => stopAudio(), []);
+  useMountEffect(() => () => {
+    window.clearTimeout(advanceTimer.current);
+    stopAudio();
+  });
 
-  const onChange = (next: string) => {
+  const onKeystroke = (d: { total: number; correct: number }) => {
     if (done) return;
-    if (started.current === null && next) started.current = performance.now();
-    const d = typingDelta(value, next, target);
     if (settings.sfx && d.total > 0) void cue("key");
     const t = totalsRef.current;
     totalsRef.current = { ...t, typed: t.typed + d.total, correct: t.correct + d.correct };
     setTotals(totalsRef.current);
-    setValue(next);
-    if (clean(next).length >= clean(target).length && same(next.trimEnd(), target)) finishItem(next);
   };
 
-  const finishItem = (final: string) => {
-    const ms = started.current ? performance.now() - started.current : 0;
-    const accepted = correctCharacterCount(final, target);
+  const onStepComplete = (accepted: number, ms: number) => {
+    if (done) return;
     if (settings.sfx) void cue("correct");
     const t = totalsRef.current;
     const nt = { ...t, accepted: t.accepted + accepted, ms: t.ms + ms };
@@ -158,12 +145,12 @@ function TypingRound({ mode, entries, onExit, onAgain }: { mode: Mode; entries: 
       setDone(true);
       const m = typingMetrics(nt.correct, nt.typed, nt.accepted, nt.ms);
       store.progress((p) => ({ ...p, typing: [...p.typing, { at: Date.now(), mode, items: entries.length, wpm: m.wpm, accuracy: m.accuracy }].slice(-500) }));
-    } else window.setTimeout(() => setI(i + 1), 260);
+    } else {
+      advanceTimer.current = window.setTimeout(() => setI((n) => n + 1), 260);
+    }
   };
 
   const m = typingMetrics(totals.correct, totals.typed, totals.accepted, totals.ms);
-  const chars = Array.from(target);
-  const typed = Array.from(value);
 
   if (done)
     return (
@@ -200,53 +187,111 @@ function TypingRound({ mode, entries, onExit, onAgain }: { mode: Mode; entries: 
           <b>{m.wpm}</b> WPM · <b>{m.accuracy}%</b>
         </span>
       </header>
-      <section className="typing-stage" onClick={() => input.current?.focus()}>
-        {mode === "word" && (
-          <div className="typing-cue">
-            <Illustration src={atlas.img(e)} word={e.w} topic={0} eager />
-            <p>
-              <span className="pos">{e.senses[0].pos}</span> {e.senses[0].zh}
-            </p>
-          </div>
-        )}
-        {mode !== "word" && (
-          <p className="typing-zh">
-            {mode === "dictation" && (
-              <button className="link" onClick={() => play(atlas.audio(e, "ex"), e.ex[0].en, settings.accent)}>
-                Nghe lại
-              </button>
-            )}
-            {e.ex[0].zh}
-          </p>
-        )}
-        <p className={`typing-text ${mode === "word" ? "is-word" : ""} ${mode === "dictation" ? "is-hidden" : ""}`} lang="en" aria-hidden="true">
-          {chars.map((ch, k) => {
-            const t = typed[k];
-            const cls = t === undefined ? (k === typed.length ? "is-caret" : "") : same(t, ch) ? "is-ok" : "is-bad";
-            const show = mode === "dictation" && t === undefined ? (ch === " " ? " " : /[A-Za-z]/.test(ch) ? "·" : ch) : ch;
-            return (
-              <span key={k} className={cls}>
-                {show}
-              </span>
-            );
-          })}
-        </p>
-        <input
-          ref={input}
-          className="typing-input"
-          value={value}
-          onChange={(ev) => onChange(ev.target.value)}
-          autoFocus
-          autoCapitalize="off"
-          autoCorrect="off"
-          autoComplete="off"
-          spellCheck={false}
-          aria-label="Nhập từ tại đây"
-        />
-        <p className="muted typing-help">
-          {mode === "dictation" ? "Nếu nghe chưa rõ có thể nhấn「Nghe lại」." : "Bắt đầu gõ trực tiếp, khi đúng hết sẽ tự chuyển sang câu tiếp theo."} Câu {i + 1}/{entries.length}
-        </p>
-      </section>
+      <TypingStep
+        key={i}
+        mode={mode}
+        entry={entries[i]}
+        index={i}
+        total={entries.length}
+        onKeystroke={onKeystroke}
+        onStepComplete={onStepComplete}
+      />
     </div>
+  );
+}
+
+function TypingStep({
+  mode,
+  entry,
+  index,
+  total,
+  onKeystroke,
+  onStepComplete,
+}: {
+  mode: Mode;
+  entry: Entry;
+  index: number;
+  total: number;
+  onKeystroke: (d: { total: number; correct: number }) => void;
+  onStepComplete: (accepted: number, ms: number) => void;
+}) {
+  const atlas = useAtlas();
+  const settings = useStore((s) => s.settings);
+  const [value, setValue] = useState("");
+  const started = useRef<number | null>(null);
+  const completed = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+  const target = mode === "word" ? entry.w : entry.ex[0].en;
+
+  useMountEffect(() => {
+    input.current?.focus();
+    if (mode === "dictation") void play(atlas.audio(entry, "ex"), entry.ex[0].en, settings.accent);
+    if (mode === "word" && settings.autoplay) void play(atlas.audio(entry, settings.accent), entry.w, settings.accent);
+  });
+
+  const onChange = (next: string) => {
+    if (completed.current) return;
+    if (started.current === null && next) started.current = performance.now();
+    const d = typingDelta(value, next, target);
+    onKeystroke(d);
+    setValue(next);
+    if (clean(next).length >= clean(target).length && same(next.trimEnd(), target)) {
+      completed.current = true;
+      const ms = started.current ? performance.now() - started.current : 0;
+      onStepComplete(correctCharacterCount(next, target), ms);
+    }
+  };
+
+  const chars = Array.from(target);
+  const typed = Array.from(value);
+
+  return (
+    <section className="typing-stage" onClick={() => input.current?.focus()}>
+      {mode === "word" && (
+        <div className="typing-cue">
+          <Illustration src={atlas.img(entry)} word={entry.w} topic={0} eager />
+          <p>
+            <span className="pos">{entry.senses[0].pos}</span> {entry.senses[0].zh}
+          </p>
+        </div>
+      )}
+      {mode !== "word" && (
+        <p className="typing-zh">
+          {mode === "dictation" && (
+            <button className="link" onClick={() => play(atlas.audio(entry, "ex"), entry.ex[0].en, settings.accent)}>
+              Nghe lại
+            </button>
+          )}
+          {entry.ex[0].zh}
+        </p>
+      )}
+      <p className={`typing-text ${mode === "word" ? "is-word" : ""} ${mode === "dictation" ? "is-hidden" : ""}`} lang="en" aria-hidden="true">
+        {chars.map((ch, k) => {
+          const t = typed[k];
+          const cls = t === undefined ? (k === typed.length ? "is-caret" : "") : same(t, ch) ? "is-ok" : "is-bad";
+          const show = mode === "dictation" && t === undefined ? (ch === " " ? " " : /[A-Za-z]/.test(ch) ? "·" : ch) : ch;
+          return (
+            <span key={k} className={cls}>
+              {show}
+            </span>
+          );
+        })}
+      </p>
+      <input
+        ref={input}
+        className="typing-input"
+        value={value}
+        onChange={(ev) => onChange(ev.target.value)}
+        autoFocus
+        autoCapitalize="off"
+        autoCorrect="off"
+        autoComplete="off"
+        spellCheck={false}
+        aria-label="Nhập từ tại đây"
+      />
+      <p className="muted typing-help">
+        {mode === "dictation" ? "Nếu nghe chưa rõ có thể nhấn「Nghe lại」." : "Bắt đầu gõ trực tiếp, khi đúng hết sẽ tự chuyển sang câu tiếp theo."} Câu {index + 1}/{total}
+      </p>
+    </section>
   );
 }

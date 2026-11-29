@@ -2,7 +2,7 @@
  * Sound design: short UI cues and looping ambience, played through Web Audio so
  * loops are gapless and the ambience can duck under pronunciations.
  */
-const BASE = `${import.meta.env.BASE_URL}sfx/`;
+const BASE = `${import.meta.env?.BASE_URL ?? "/"}sfx/`;
 
 export type Cue = "correct" | "wrong" | "flip" | "page" | "complete" | "streak" | "start" | "tap" | "key" | "twinkle" | "fly" | "ignite";
 export const AMBIENCE = [
@@ -83,6 +83,24 @@ export async function playFile(file: string, gain = 0.6, delay = 0) {
   g.gain.value = gain;
   src.buffer = buf;
   src.connect(g).connect(master);
+  if (file.startsWith("voice-") && c.state === "running") {
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      window.clearTimeout(fallbackTimer);
+      duck(false);
+    };
+    const fallbackTimer = window.setTimeout(release, Math.ceil((delay + buf.duration + 0.25) * 1000));
+    src.onended = release;
+    if (delay > 0) {
+      window.setTimeout(() => {
+        if (!released) duck(true);
+      }, Math.round(delay * 1000));
+    } else {
+      duck(true);
+    }
+  }
   src.start(c.currentTime + delay);
 }
 
@@ -104,7 +122,9 @@ export async function cue(name: Cue) {
 let amb: { id: AmbienceId; src: AudioBufferSourceNode; gain: GainNode } | null = null;
 let ambVolume = 0.5;
 let ducked = false;
-const level = () => ambVolume * (ducked ? 0.35 : 1) * 0.9;
+const duckListeners = new Set<(on: boolean) => void>();
+const ambienceStartListeners = new Set<(id: AmbienceId) => void>();
+const level = () => ambVolume * (ducked ? 0.28 : 1) * 0.9;
 
 function fadeTo(g: GainNode, v: number, seconds: number) {
   const c = ctx!;
@@ -115,6 +135,9 @@ function fadeTo(g: GainNode, v: number, seconds: number) {
 
 export async function setAmbience(id: AmbienceId | null, volume = ambVolume) {
   ambVolume = volume;
+  if (id) {
+    ambienceStartListeners.forEach((fn) => fn(id));
+  }
   if (amb && amb.id === id) {
     fadeTo(amb.gain, level(), 0.4);
     return;
@@ -148,6 +171,21 @@ export async function setAmbience(id: AmbienceId | null, volume = ambVolume) {
 export function duck(on: boolean) {
   ducked = on;
   if (amb) fadeTo(amb.gain, level(), on ? 0.15 : 0.6);
+  duckListeners.forEach((fn) => fn(on));
+}
+
+export function isDucked() {
+  return ducked;
+}
+
+export function onDuckChange(fn: (on: boolean) => void): () => void {
+  duckListeners.add(fn);
+  return () => duckListeners.delete(fn);
+}
+
+export function onAmbienceStart(fn: (id: AmbienceId) => void): () => void {
+  ambienceStartListeners.add(fn);
+  return () => ambienceStartListeners.delete(fn);
 }
 
 export const ambienceId = () => amb?.id ?? null;

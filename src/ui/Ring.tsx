@@ -1,4 +1,4 @@
-export function Ring({ value, size = 120, stroke = 9, children, tone = "terra" }: { value: number; size?: number; stroke?: number; children?: React.ReactNode; tone?: string }) {
+export function Ring({ value, size, stroke = 9, children, tone }: { value: number; size: number; stroke?: number; children: React.ReactNode; tone: "sage" | "terra" }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const v = Math.max(0, Math.min(1, value));

@@ -12,6 +12,11 @@ test("keeps valid progress and drops malformed records", () => {
       bookmarks: ["ok", 3],
       days: { "2026-10-25": { n: 1, r: 2, c: 1, t: 30 }, nope: { n: 1, r: 1, c: 1, t: 1 } },
       typing: [{ at: 1, mode: "word", items: 10, wpm: 40, accuracy: 98 }, { at: 1, mode: "hack", items: 1, wpm: 1, accuracy: 1 }],
+      atlasMemory: {
+        good: { stage: 2, due: 1000, pace: 1.25, misses: 1, reps: 3, last: 500 },
+        badStage: { stage: 99, due: -5, pace: 99, misses: -1, reps: 0, last: 0 },
+        broken: "bad",
+      },
     },
     "word-atlas-open",
   );
@@ -19,6 +24,9 @@ test("keeps valid progress and drops malformed records", () => {
   assert.deepEqual(p.bookmarks, ["ok"]);
   assert.deepEqual(Object.keys(p.days), ["2026-10-25"]);
   assert.equal(p.typing.length, 1);
+  assert.deepEqual(p.atlasMemory.good, { stage: 2, due: 1000, pace: 1.25, misses: 1, reps: 3, last: 500 });
+  assert.equal(p.atlasMemory.badStage, undefined);
+  assert.equal(p.atlasMemory.broken, undefined);
 });
 
 test("rejects other versions and unknown settings", () => {

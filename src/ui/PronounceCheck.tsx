@@ -1,10 +1,11 @@
 import { Mic, RotateCcw, Square, Volume2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Atlas } from "../atlas/types";
 import { useAtlas } from "../atlas/context";
 import { play } from "../lib/audio";
 import { loadTranscriber, transcribe, type LoadProgress } from "../lib/asr";
 import { judgeSentence, judgeWord, type SentenceVerdict, type WordVerdict } from "../lib/speech";
+import { useMountEffect } from "../lib/useMountEffect";
 import { pickAudioMime, recorderErrorMessage, recorderSupported } from "../lib/voice";
 import { store, useStore } from "../store/store";
 import { VoicePractice } from "./VoiceCheck";
@@ -47,15 +48,13 @@ export function PronounceCheck({
   ipa,
   sentence,
   nativeSrc,
-  nativeKind = "uk",
   compact = false,
   onClose,
 }: {
   word: string;
-  ipa?: string;
-  sentence?: string | null;
-  nativeSrc?: string | null;
-  nativeKind?: "uk" | "us";
+  ipa: string;
+  sentence: string | null;
+  nativeSrc: string | null;
   compact?: boolean;
   onClose?: () => void;
 }) {
@@ -114,7 +113,7 @@ export function PronounceCheck({
     setLevel(0);
   };
 
-  useEffect(() => () => teardown(), []);
+  useMountEffect(() => () => teardown());
 
   const finish = (blob: Blob) => {
     teardown();
@@ -123,7 +122,7 @@ export function PronounceCheck({
       .then((text) => {
         setHeard(text);
         if (isSentence) setSentenceVerdict(judgeSentence(sentence as string, text));
-        else setWordVerdict(judgeWord(word, ipa ?? "", text ? [text] : [], lookupIpa));
+        else setWordVerdict(judgeWord(word, ipa, text ? [text] : [], lookupIpa));
         setStatus("done");
       })
       .catch((err) => {
@@ -233,7 +232,7 @@ export function PronounceCheck({
     setError(null);
   };
 
-  const playNative = () => void play(nativeSrc, target, nativeKind);
+  const playNative = () => void play(nativeSrc, target, "uk");
 
   if (!canRecord) {
     return (
@@ -277,7 +276,7 @@ export function PronounceCheck({
                     ? "Chấm lại"
                     : ready || agreed
                       ? "Nói"
-                      : "Tải 63 MB & nói"}
+                      : "Bật bộ nghe (tải 1 lần)"}
             </button>
           )}
           <button type="button" className="say-btn" onClick={playNative} disabled={listening} aria-label="Nghe bản xứ">
@@ -412,13 +411,11 @@ export function VoiceLab({
   ipa,
   sentence,
   nativeSrc,
-  nativeKind = "uk",
 }: {
   word: string;
-  ipa?: string;
-  sentence?: string | null;
-  nativeSrc?: string | null;
-  nativeKind?: "uk" | "us";
+  ipa: string;
+  sentence: string | null;
+  nativeSrc: string | null;
 }) {
   return (
     <div className="voice">
@@ -432,17 +429,10 @@ export function VoiceLab({
           {sentence}
         </p>
       ) : null}
-      <PronounceCheck word={word} ipa={ipa} sentence={sentence} nativeSrc={nativeSrc} nativeKind={nativeKind} />
+      <PronounceCheck word={word} ipa={ipa} sentence={sentence} nativeSrc={nativeSrc} />
       <details className="voice-block">
         <summary className="eyebrow">Chỉ muốn nghe lại giọng mình để tự so</summary>
-        <VoicePractice
-          word={word}
-          ipa={ipa}
-          sentence={sentence}
-          nativeSrc={nativeSrc}
-          nativeKind={nativeKind}
-          showHead={false}
-        />
+        <VoicePractice word={word} sentence={sentence} nativeSrc={nativeSrc} />
       </details>
     </div>
   );

@@ -7,6 +7,7 @@ import { burst } from "../lib/burst";
 import { cue } from "../lib/sound";
 import { go } from "../lib/router";
 import { gap, normalize } from "../lib/text";
+import { useMountEffect } from "../lib/useMountEffect";
 import { answer, advance, buildSession, gradeFor, sessionStats } from "../store/session";
 import { Rating } from "../store/srs";
 import { store, useStore, type ActiveSession, type QuizKind, type Step } from "../store/store";
@@ -47,7 +48,7 @@ export function Learn() {
     };
   }, [atlas, ids]);
 
-  useEffect(() => () => stopAudio(), []);
+  useMountEffect(() => () => stopAudio());
 
   if (!session || !ready) return <div className="learn learn-loading"><span className="spinner" /></div>;
   if (session.finished || session.index >= session.steps.length) return <Summary session={session} />;
@@ -220,7 +221,7 @@ function Quiz({ step, session }: { step: Step & { kind: QuizKind }; session: Act
             </button>
           </div>
         )}
-        {step.kind === "spell" && <SpellPrompt entry={entry} refw={ref} hints={hints} />}
+        {step.kind === "spell" && <SpellPrompt entry={entry} refw={ref} />}
       </section>
 
       {step.kind === "spell" ? (
@@ -250,11 +251,10 @@ function Quiz({ step, session }: { step: Step & { kind: QuizKind }; session: Act
   );
 }
 
-function SpellPrompt({ entry, refw, hints }: { entry: Entry; refw: WordRef; hints: number }) {
+function SpellPrompt({ entry, refw }: { entry: Entry; refw: WordRef }) {
   const atlas = useAtlas();
   const accent = useStore((s) => s.settings.accent);
   const sentence = entry.ex[0] ? gap(entry.ex[0].en, entry.w) : null;
-  void hints;
   return (
     <div className="prompt-spell">
       <Illustration src={atlas.img(entry)} word={entry.w} topic={refw.topic} eager className="spell-art" />
@@ -279,11 +279,13 @@ function SpellInput({ entry, pending, hints, onHint, onSubmit }: { entry: Entry;
   const [value, setValue] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const target = entry.w;
-  const prefix = target.slice(0, hints);
-  useEffect(() => {
-    if (hints && !normalize(value).startsWith(normalize(prefix))) setValue(prefix);
+  const handleHint = () => {
+    const nextHints = Math.min(target.length - 1, hints + 1);
+    const prefix = target.slice(0, nextHints);
+    if (nextHints && !normalize(value).startsWith(normalize(prefix))) setValue(prefix);
+    onHint();
     input.current?.focus();
-  }, [hints]); // eslint-disable-line react-hooks/exhaustive-deps
+  };
   const shown = pending ? pending.value : value;
   return (
     <form
@@ -320,7 +322,7 @@ function SpellInput({ entry, pending, hints, onHint, onSubmit }: { entry: Entry;
       />
       {!pending && (
         <div className="spell-actions">
-          <button type="button" className="btn btn-ghost" onClick={onHint} disabled={hints >= target.length - 1}>
+          <button type="button" className="btn btn-ghost" onClick={handleHint} disabled={hints >= target.length - 1}>
             <Lightbulb size={17} /> Gợi ý chữ cái
           </button>
           <button type="submit" className="btn btn-primary" disabled={!value.trim()}>
@@ -334,8 +336,7 @@ function SpellInput({ entry, pending, hints, onHint, onSubmit }: { entry: Entry;
 
 function Feedback({ entry, refw, correct, onNext }: { entry: Entry; refw: WordRef; correct: boolean; onNext: () => void }) {
   const atlas = useAtlas();
-  const btn = useRef<HTMLButtonElement>(null);
-  useEffect(() => btn.current?.focus({ preventScroll: true }), []);
+  const focusNext = useCallback((b: HTMLButtonElement | null) => b?.focus({ preventScroll: true }), []);
   return (
     <div className={`feedback ${correct ? "is-right" : "is-wrong"}`} role="status">
       <div className="feedback-inner">
@@ -358,7 +359,7 @@ function Feedback({ entry, refw, correct, onNext }: { entry: Entry; refw: WordRe
             </p>
           )}
         </div>
-        <button ref={btn} className={`btn btn-xl ${correct ? "btn-sage" : "btn-terra"}`} onClick={onNext}>
+        <button ref={focusNext} className={`btn btn-xl ${correct ? "btn-sage" : "btn-terra"}`} onClick={onNext}>
           Tiếp tục <ArrowRight size={20} />
         </button>
       </div>
@@ -368,9 +369,9 @@ function Feedback({ entry, refw, correct, onNext }: { entry: Entry; refw: WordRe
 
 function Summary({ session }: { session: ActiveSession }) {
   const atlas = useAtlas();
-  useEffect(() => {
+  useMountEffect(() => {
     if (store.get().settings.sfx) void cue("complete");
-  }, []);
+  });
   const stats = sessionStats(session);
   const words = [...new Set(session.steps.map((s) => s.id))].map((id) => atlas.byId.get(id)!).filter(Boolean);
   const wrong = words.filter((w) => session.graded[w.id] === Rating.Again);
@@ -447,7 +448,7 @@ function Summary({ session }: { session: ActiveSession }) {
 export function useKeys(map: Record<string, () => void>) {
   const ref = useRef(map);
   ref.current = map;
-  useEffect(() => {
+  useMountEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       const t = e.target as HTMLElement;
@@ -462,5 +463,5 @@ export function useKeys(map: Record<string, () => void>) {
     };
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
-  }, []);
+  });
 }

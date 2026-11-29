@@ -12,24 +12,25 @@ export function useAtlas() {
 /** Full entry for an id; returns the cached copy synchronously when available. */
 export function useEntry(id: string | null | undefined) {
   const atlas = useAtlas();
-  const [entry, setEntry] = useState<Entry | undefined>(() => (id ? atlas.peek(id) : undefined));
-  const [error, setError] = useState<string | null>(null);
+  const [fetched, setFetched] = useState<{ atlas: Atlas; id: string; entry?: Entry; error?: string } | null>(null);
+  const cached = id ? atlas.peek(id) : undefined;
+
   useEffect(() => {
-    if (!id) return;
-    const hit = atlas.peek(id);
-    setEntry(hit);
-    setError(null);
-    if (hit) return;
+    if (!id || cached) return;
     let live = true;
     atlas.entry(id).then(
-      (e) => live && setEntry(e),
-      (e: Error) => live && setError(e.message),
+      (e) => live && setFetched({ atlas, id, entry: e }),
+      (e: Error) => live && setFetched({ atlas, id, error: e.message }),
     );
     return () => {
       live = false;
     };
-  }, [atlas, id]);
-  return { entry: entry?.id === id ? entry : undefined, error };
+  }, [atlas, id, cached]);
+
+  if (!id) return { entry: undefined, error: null };
+  if (cached) return { entry: cached, error: null };
+  const match = fetched && fetched.atlas === atlas && fetched.id === id ? fetched : null;
+  return { entry: match?.entry, error: match?.error ?? null };
 }
 
 /** Warm the chunks for a list of ids (e.g. a learning session). */

@@ -3,9 +3,10 @@ import { transition } from "./motion";
 
 export type Route =
   | { page: "today" }
-  | { page: "atlas"; topic?: string; level?: string; q?: string; view?: string; mode?: "word" | "daily" | "ielts" }
+  | { page: "atlas"; topic?: string; level?: string; pos?: string; q?: string; view?: string; mode?: "word" | "daily" | "ielts" }
   | { page: "learn" }
   | { page: "practice" }
+  | { page: "arena" }
   | { page: "me" }
   | { page: "about" };
 
@@ -24,10 +25,19 @@ function parse(hash: string): Location {
   if (seg[0] === "atlas") {
     const rawMode = params.get("mode");
     const mode = rawMode === "daily" || rawMode === "ielts" ? rawMode : undefined;
-    route = { page: "atlas", topic: params.get("topic") || undefined, level: params.get("level") || undefined, q: params.get("q") || undefined, view: params.get("view") || undefined, mode };
+    route = {
+      page: "atlas",
+      topic: params.get("topic") || undefined,
+      level: params.get("level") || undefined,
+      pos: params.get("pos") || undefined,
+      q: params.get("q") || undefined,
+      view: params.get("view") || undefined,
+      mode,
+    };
   }
   else if (seg[0] === "learn") route = { page: "learn" };
   else if (seg[0] === "practice") route = { page: "practice" };
+  else if (seg[0] === "arena") route = { page: "arena" };
   else if (seg[0] === "me") route = { page: "me" };
   else if (seg[0] === "about") route = { page: "about" };
   else if (seg[0] === "w" && seg[1]) return { route: { page: "atlas" }, word: decodeURIComponent(seg[1]) };
@@ -39,6 +49,7 @@ export function href(route: Route, word?: string | null) {
   if (route.page === "atlas") {
     if (route.topic) params.set("topic", route.topic);
     if (route.level) params.set("level", route.level);
+    if (route.pos) params.set("pos", route.pos);
     if (route.q) params.set("q", route.q);
     if (route.view) params.set("view", route.view);
     if (route.mode && route.mode !== "word") params.set("mode", route.mode);

@@ -1,6 +1,7 @@
 import { Mic, Play, RotateCcw, Square, Volume2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { play, stopAudio } from "../lib/audio";
+import { useMountEffect } from "../lib/useMountEffect";
 import {
   COMPARE_GAP_MS,
   RECORD_LIMIT_MS,
@@ -19,19 +20,12 @@ type Phase = "idle" | "asking" | "recording" | "ready";
  */
 export function VoicePractice({
   word,
-  ipa,
   sentence,
   nativeSrc,
-  nativeKind = "uk",
-  showHead = true,
 }: {
   word: string;
-  ipa?: string;
-  sentence?: string | null;
-  nativeSrc?: string | null;
-  nativeKind?: "uk" | "us";
-  /** The sheet already prints the word and the IPA above this block. */
-  showHead?: boolean;
+  sentence: string | null;
+  nativeSrc: string | null;
 }) {
   const supported = recorderSupported();
   const [phase, setPhase] = useState<Phase>("idle");
@@ -59,16 +53,13 @@ export function VoicePractice({
   };
 
   // The microphone must never outlive the sheet.
-  useEffect(
-    () => () => {
-      window.clearTimeout(limitTimer.current);
-      window.clearInterval(tickTimer.current);
-      stream.current?.getTracks().forEach((track) => track.stop());
-      stopAudio();
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    },
-    [],
-  );
+  useMountEffect(() => () => {
+    window.clearTimeout(limitTimer.current);
+    window.clearInterval(tickTimer.current);
+    stream.current?.getTracks().forEach((track) => track.stop());
+    stopAudio();
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+  });
 
   const start = async () => {
     if (!supported) return;
@@ -135,7 +126,7 @@ export function VoicePractice({
   const playNative = async () => {
     setPlaying("native");
     try {
-      await play(nativeSrc, text, nativeKind);
+      await play(nativeSrc, text, "uk");
     } finally {
       setPlaying(null);
     }
@@ -156,7 +147,7 @@ export function VoicePractice({
   const compare = async () => {
     setPlaying("both");
     try {
-      await play(nativeSrc, text, nativeKind);
+      await play(nativeSrc, text, "uk");
       await new Promise((resolve) => window.setTimeout(resolve, COMPARE_GAP_MS));
       await playMine();
     } finally {
@@ -168,20 +159,6 @@ export function VoicePractice({
 
   return (
     <div className="voice">
-      {showHead && (
-        <>
-          <p className="eyebrow">Luyện phát âm · nghe lại và so</p>
-          <p className="voice-word" lang="en">
-            {word}
-          </p>
-          {ipa ? <p className="voice-ipa ipa">{ipa}</p> : null}
-          {sentence ? (
-            <p className="voice-sentence" lang="en">
-              {sentence}
-            </p>
-          ) : null}
-        </>
-      )}
 
       {supported ? (
         <>

@@ -84,9 +84,14 @@ function localMedia(
     res.end();
   }
 }
+const BUILD_ID = new Date().toISOString().replace(/[:.]/g, "-");
+
 export default defineConfig({
   // Deploy under a sub-path with ATLAS_BASE=/words/ npm run build
   base: process.env.ATLAS_BASE || "/",
+  define: {
+    __BUILD_ID__: JSON.stringify(BUILD_ID),
+  },
   plugins: [
     react(),
     {
@@ -96,6 +101,17 @@ export default defineConfig({
       },
       configurePreviewServer(server) {
         server.middlewares.use(localMedia);
+      },
+    },
+    {
+      name: "version-manifest",
+      apply: "build",
+      generateBundle() {
+        this.emitFile({
+          type: "asset",
+          fileName: "version.json",
+          source: JSON.stringify({ buildId: BUILD_ID, builtAt: new Date().toISOString() }),
+        });
       },
     },
   ],

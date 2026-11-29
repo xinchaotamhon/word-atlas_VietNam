@@ -1,20 +1,34 @@
-import { BookOpen, Coffee, Eye, EyeOff, GraduationCap, Grid3x3, Image as ImageIcon, ImageOff, Keyboard, List, Mic, Search, Shuffle, Sparkles, Volume2, X } from "lucide-react";
+import { BookOpen, Coffee, Eye, EyeOff, GraduationCap, Grid3x3, Image as ImageIcon, ImageOff, Keyboard, List, Mic, Search, Shuffle, Sliders, Sparkles, Volume2, X } from "lucide-react";
 import { clean, promptCells, same, typingDelta } from "../lib/typing";
 import { cue } from "../lib/sound";
 import { Galaxy } from "../galaxy/Galaxy";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAtlas } from "../atlas/context";
-import type { WordRef } from "../atlas/types";
+import type { Atlas, WordRef } from "../atlas/types";
 import { play } from "../lib/audio";
+import { buildGrammarQuiz } from "../lib/grammar";
 import { morphFrom } from "../lib/motion";
+import { POS_FILTERS, wordHasPos } from "../lib/pos";
 import { go, openWord, type Route } from "../lib/router";
 import { shuffle, splitHighlight } from "../lib/text";
+import { useMountEffect } from "../lib/useMountEffect";
+import {
+  CARD_STAGE_LABELS,
+  type CardMemory,
+  clampPace,
+  clampStage,
+  formatCardStageBadge,
+  formatDurationVi,
+  isCardHidden,
+  stageIntervalMs,
+} from "../store/cardMemory";
 import { isMastered } from "../store/srs";
-import { useStore, store } from "../store/store";
+import { missAtlasCard, passAtlasCard, store, tuneAtlasCard, useStore } from "../store/store";
 import { Illustration } from "../ui/Illustration";
 import { PronounceCheck } from "../ui/PronounceCheck";
 import { searchAtlas } from "../ui/Palette";
 import { Speak } from "../ui/Speak";
+import { toast } from "../ui/Toast";
 
 type Status = "all" | "new" | "learning" | "mastered" | "saved";
 const STATUS: [Status, string][] = [
@@ -92,6 +106,18 @@ function highlightHeadword(sentence: string, word: string): React.ReactNode {
   );
 }
 
+function getStudyAudio(
+  atlas: Atlas,
+  studyMode: StudyMode,
+  w: WordRef,
+  sentenceEn: string,
+  accent: "uk" | "us",
+): { url: string | null; text: string; accent: "uk" | "us" } {
+  if (studyMode === "daily") return { url: atlas.audio(w, "ex"), text: sentenceEn || w.word, accent: "uk" };
+  if (studyMode === "ielts") return { url: atlas.audio(w, "ex2"), text: sentenceEn || w.word, accent: "uk" };
+  return { url: atlas.audio(w, accent), text: w.word, accent };
+}
+
 /**
  * Keep the position the learner is filling inside the visible part of the prompt box.
  *
@@ -126,28 +152,46 @@ export function AtlasPage({
 }) {
   const atlas = useAtlas();
   const cards = useStore((s) => s.progress.cards);
+  const atlasMemory = useStore((s) => s.progress.atlasMemory);
   const bookmarks = useStore((s) => s.progress.bookmarks);
   const [q, setQ] = useState(route.q ?? "");
   const [status, setStatus] = useState<Status>("all");
+  const [dueOnly, setDueOnly] = useState(false);
+  const [showHidden, setShowHidden] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const [keepAliveIds, setKeepAliveIds] = useState<string[]>([]);
   const [view, setViewState] = useState<View>(() =>
     route.view === "galaxy" || route.view === "list" || route.view === "grid"
       ? route.view
       : readView(),
   );
+  // Follow the URL when a link switches views while this page is already open.
+  const [prevRouteView, setPrevRouteView] = useState(route.view);
+  if (route.view !== prevRouteView) {
+    setPrevRouteView(route.view);
+    if (route.view === "grid" || route.view === "list" || route.view === "galaxy") setViewState(route.view);
+  }
+
+  useMountEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  });
 
   // Flashcard mode: Hide words and definitions by default
   const [hideWords, setHideWords] = useState(true);
   // Picture-free drilling, remembered per device.
   const hideArt = useStore((s) => s.settings.hideArt);
 
-  // Random mode: Shuffled by default and re-shuffled whenever switching topic or difficulty level
+  // Random mode: Shuffled by default and re-shuffled whenever switching topic, POS, or level
   const [isShuffled, setIsShuffled] = useState(true);
   const [shuffleSeed, setShuffleSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
 
-  // Follow the URL when a link switches views while this page is already open.
-  useEffect(() => {
-    if (route.view === "grid" || route.view === "list" || route.view === "galaxy") setViewState(route.view);
-  }, [route.view]);
+  const topic = route.topic;
+  const level = route.level;
+  const pos = route.pos;
+  const studyMode: StudyMode = route.mode === "daily" || route.mode === "ielts" ? route.mode : "word";
+  const sentences = useSentences(studyMode);
+
   const setView = (v: View) => {
     setViewState(v);
     go(
@@ -155,16 +199,15 @@ export function AtlasPage({
         page: "atlas",
         topic: route.topic,
         level: route.level,
+        pos: route.pos,
+        q: route.q,
+        mode: route.mode,
         view: v === "grid" ? undefined : v,
       },
       null,
       true,
     );
   };
-  const topic = route.topic;
-  const level = route.level;
-  const studyMode: StudyMode = route.mode === "daily" || route.mode === "ielts" ? route.mode : "word";
-  const sentences = useSentences(studyMode);
 
 
   // Multi-level selection with cascading lower levels
@@ -201,14 +244,12 @@ export function AtlasPage({
     }
   };
 
-  // Auto re-shuffle once whenever topic or difficulty level changes
-  const prevFilterRef = useRef<{ topic?: string; level?: string }>({ topic, level });
-  useEffect(() => {
-    if (prevFilterRef.current.topic !== topic || prevFilterRef.current.level !== level) {
-      prevFilterRef.current = { topic, level };
-      setShuffleSeed(Math.floor(Math.random() * 2 ** 31));
-    }
-  }, [topic, level]);
+  // Auto re-shuffle once whenever topic, POS, or difficulty level changes
+  const [prevFilter, setPrevFilter] = useState({ topic, level, pos });
+  if (prevFilter.topic !== topic || prevFilter.level !== level || prevFilter.pos !== pos) {
+    setPrevFilter({ topic, level, pos });
+    setShuffleSeed(Math.floor(Math.random() * 2 ** 31));
+  }
 
   const handleShuffle = () => {
     setIsShuffled(true);
@@ -223,13 +264,17 @@ export function AtlasPage({
     }
   }, [view]);
 
-  const list = useMemo(() => {
+  const { list, hiddenCount, dueCount } = useMemo(() => {
     const saved = new Set(bookmarks);
+    const keepSet = new Set(keepAliveIds);
     const ti = topic ? atlas.topics.findIndex((t) => t[0] === topic) : -1;
     const base = q.trim() ? searchAtlas(atlas, q, 5000) : atlas.words;
-    const filtered = base.filter((w) => {
+    let hidden = 0;
+    let due = 0;
+    const preMemory = base.filter((w) => {
       if (ti >= 0 && w.topic !== ti) return false;
       if (selectedLevels.length > 0 && !selectedLevels.includes(atlas.cefr[w.cefr])) return false;
+      if (pos && !wordHasPos(w, pos)) return false;
       const c = cards[w.id];
       if (status === "new") return !c;
       if (status === "learning") return !!c && !isMastered(c);
@@ -237,11 +282,57 @@ export function AtlasPage({
       if (status === "saved") return saved.has(w.id);
       return true;
     });
-    return isShuffled && !q.trim() ? shuffle(filtered, shuffleSeed) : filtered;
-  }, [atlas, q, topic, selectedLevels, status, cards, bookmarks, isShuffled, shuffleSeed]);
+
+    const visibleItems = preMemory.filter((w) => {
+      const mem = atlasMemory[w.id];
+      if (mem) {
+        if (mem.due <= now) due += 1;
+        else hidden += 1;
+      }
+      if (dueOnly) return !!mem && mem.due <= now;
+      if (!showHidden && !keepSet.has(w.id) && isCardHidden(mem, now)) return false;
+      return true;
+    });
+
+    const ordered = isShuffled && !q.trim() ? shuffle(visibleItems, shuffleSeed) : visibleItems;
+    return { list: ordered, hiddenCount: hidden, dueCount: due };
+  }, [atlas, q, topic, selectedLevels, pos, status, cards, atlasMemory, bookmarks, keepAliveIds, dueOnly, showHidden, now, isShuffled, shuffleSeed]);
+
+  const keepCardOpen = (id: string) => {
+    setKeepAliveIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+
+  const dismissCardOpen = (id: string) => {
+    setKeepAliveIds((prev) => prev.filter((x) => x !== id));
+    setNow(Date.now());
+  };
+
+  const handlePassCard = (id: string, customPace?: number) => {
+    keepCardOpen(id);
+    const next = passAtlasCard(id, customPace);
+    setNow(Date.now());
+    return next;
+  };
+
+  const handleMissCard = (id: string) => {
+    keepCardOpen(id);
+    const res = missAtlasCard(id);
+    setNow(Date.now());
+    if (res.demoted) {
+      toast(`Sai 3 lần — lùi về mốc ${CARD_STAGE_LABELS[res.memory.stage]}`, "warn");
+    }
+    return res;
+  };
+
+  const handleTuneCard = (id: string, pace: number) => {
+    keepCardOpen(id);
+    const next = tuneAtlasCard(id, pace);
+    setNow(Date.now());
+    return next;
+  };
 
   const setFilter = (patch: Partial<Extract<Route, { page: "atlas" }>>) =>
-    go({ page: "atlas", topic, level, view: route.view, ...patch }, null, true);
+    go({ page: "atlas", topic, level, pos, q: route.q, view: route.view, mode: route.mode, ...patch }, null, true);
 
   return (
     <div className={`page atlas ${view === "galaxy" ? "is-galaxy" : ""}`}>
@@ -378,6 +469,23 @@ export function AtlasPage({
                 </button>
               ))}
             </div>
+            <div className="chips chips-scroll" role="group" aria-label="Từ loại">
+              <button
+                className={`chip-btn ${!pos ? "is-on" : ""}`}
+                onClick={() => setFilter({ pos: undefined })}
+              >
+                Tất cả từ loại
+              </button>
+              {POS_FILTERS.map(([code, label]) => (
+                <button
+                  key={code}
+                  className={`chip-btn ${pos === code ? "is-on" : ""}`}
+                  onClick={() => setFilter({ pos: pos === code ? undefined : code })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </>
         )}
         <div className="filters-row">
@@ -386,9 +494,12 @@ export function AtlasPage({
               {STATUS.map(([k, label]) => (
                 <button
                   key={k}
-                  className={status === k ? "is-on" : ""}
-                  onClick={() => setStatus(k)}
-                  aria-pressed={status === k}
+                  className={status === k && !dueOnly ? "is-on" : ""}
+                  onClick={() => {
+                    setDueOnly(false);
+                    setStatus(k);
+                  }}
+                  aria-pressed={status === k && !dueOnly}
                 >
                   {label}
                 </button>
@@ -400,6 +511,31 @@ export function AtlasPage({
               ? "Tìm kiếm một từ, Bản đồ sao sẽ đưa bạn tới đó"
               : `${list.length.toLocaleString()} kết quả`}
           </span>
+          {view !== "galaxy" && (hiddenCount > 0 || dueCount > 0) && (
+            <div className="atlas-mem-controls">
+              {dueCount > 0 && (
+                <button
+                  type="button"
+                  className={`chip-btn ${dueOnly ? "is-on" : ""}`}
+                  onClick={() => setDueOnly((v) => !v)}
+                  aria-pressed={dueOnly}
+                >
+                  Đến hạn ôn ({dueCount})
+                </button>
+              )}
+              {hiddenCount > 0 && (
+                <button
+                  type="button"
+                  className={`chip-btn ${showHidden ? "is-on" : ""}`}
+                  onClick={() => setShowHidden((v) => !v)}
+                  aria-pressed={showHidden}
+                >
+                  {showHidden ? <Eye size={13} /> : <EyeOff size={13} />}{" "}
+                  {showHidden ? `Đang hiện ${hiddenCount} thẻ ẩn` : `Đang ẩn ${hiddenCount} thẻ`}
+                </button>
+              )}
+            </div>
+          )}
 
           {view !== "galaxy" && (
             <div
@@ -483,9 +619,37 @@ export function AtlasPage({
           <p>Khu vực sao này chưa có từ nào. Hãy thử đổi điều kiện lọc.</p>
         </div>
       ) : view === "grid" ? (
-        <VirtualGrid items={list} cards={cards} hideWords={hideWords} hideArt={hideArt} studyMode={studyMode} sentences={sentences} />
+        <VirtualGrid
+          items={list}
+          cards={cards}
+          atlasMemory={atlasMemory}
+          now={now}
+          hideWords={hideWords}
+          hideArt={hideArt}
+          studyMode={studyMode}
+          sentences={sentences}
+          onKeepCard={keepCardOpen}
+          onDismissCard={dismissCardOpen}
+          onPassCard={handlePassCard}
+          onMissCard={handleMissCard}
+          onTuneCard={handleTuneCard}
+        />
       ) : (
-        <VirtualList items={list} cards={cards} hideWords={hideWords} hideArt={hideArt} studyMode={studyMode} sentences={sentences} />
+        <VirtualList
+          items={list}
+          cards={cards}
+          atlasMemory={atlasMemory}
+          now={now}
+          hideWords={hideWords}
+          hideArt={hideArt}
+          studyMode={studyMode}
+          sentences={sentences}
+          onKeepCard={keepCardOpen}
+          onDismissCard={dismissCardOpen}
+          onPassCard={handlePassCard}
+          onMissCard={handleMissCard}
+          onTuneCard={handleTuneCard}
+        />
       )}
     </div>
   );
@@ -540,22 +704,147 @@ function useWidth(ref: React.RefObject<HTMLDivElement | null>) {
   return w;
 }
 
+function TypingFollowup({
+  wordId,
+  studyMode,
+  target,
+  mem,
+  now,
+  grammarSolved,
+  grammarWrong,
+  onPickGrammar,
+  onTune,
+  onHideCard,
+}: {
+  wordId: string;
+  studyMode: StudyMode;
+  target: string;
+  mem: CardMemory | undefined;
+  now: number;
+  grammarSolved: boolean;
+  grammarWrong: string[];
+  onPickGrammar: (choiceId: string, correctId: string) => void;
+  onTune: (pace: number) => void;
+  onHideCard: () => void;
+}) {
+  const quiz = useMemo(() => buildGrammarQuiz(target), [target]);
+  const showGrammar = studyMode === "daily" && !grammarSolved;
+  const pace = clampPace(mem?.pace ?? 1);
+  const stageIdx = clampStage(mem?.stage ?? 0);
+  const nextInterval = formatDurationVi(
+    mem && mem.due > now ? mem.due - now : stageIntervalMs(stageIdx, pace),
+  );
+
+  if (showGrammar) {
+    return (
+      <div className="tile-grammar-box" onClick={(e) => e.stopPropagation()}>
+        <div className="tile-grammar-label">
+          {mem && mem.misses > 0
+            ? `Chọn lại (Sai ${mem.misses}/3 · 3 lần lùi mốc):`
+            : "Chọn dạng ngữ pháp của câu:"}
+        </div>
+        <div className="tile-grammar-choices" role="group" aria-label="Chọn dạng ngữ pháp">
+          {quiz.choices.map((c) => {
+            const isWrong = grammarWrong.includes(c.id);
+            return (
+              <span
+                key={`${wordId}-${c.id}`}
+                role="button"
+                tabIndex={isWrong ? -1 : 0}
+                className={`tile-grammar-btn ${isWrong ? "is-wrong" : ""}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!isWrong) onPickGrammar(c.id, quiz.answer.id);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !isWrong) {
+                    e.stopPropagation();
+                    onPickGrammar(c.id, quiz.answer.id);
+                  }
+                }}
+                title={c.hint}
+              >
+                {c.label}
+              </span>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="tile-mem-mini" onClick={(e) => e.stopPropagation()}>
+      <div className="tile-mem-mini-row">
+        <span className="tile-mem-due">
+          <Sliders size={11} /> Mốc {CARD_STAGE_LABELS[stageIdx]} · {nextInterval}
+        </span>
+        <span
+          role="button"
+          tabIndex={0}
+          className="tile-typing-reveal"
+          onClick={(e) => {
+            e.stopPropagation();
+            onHideCard();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.stopPropagation();
+              onHideCard();
+            }
+          }}
+        >
+          Ẩn & ôn
+        </span>
+      </div>
+      <div className="tile-mem-slider-row">
+        <input
+          type="range"
+          min={0.25}
+          max={2}
+          step={0.25}
+          value={pace}
+          onChange={(e) => onTune(Number(e.target.value))}
+          onClick={(e) => e.stopPropagation()}
+          aria-label="Tốc độ ôn lại thẻ này"
+        />
+        <span>{pace.toFixed(2).replace(/\.00$/, "")}×</span>
+      </div>
+    </div>
+  );
+}
+
 function VirtualGrid({
   items,
   cards,
+  atlasMemory,
+  now,
   hideWords,
-  hideArt = false,
-  studyMode = "word",
+  hideArt,
+  studyMode,
   sentences,
+  onKeepCard,
+  onDismissCard,
+  onPassCard,
+  onMissCard,
+  onTuneCard,
 }: {
   items: WordRef[];
   cards: Record<string, { s: number; st: number }>;
+  atlasMemory: Record<string, CardMemory>;
+  now: number;
   hideWords: boolean;
-  hideArt?: boolean;
-  studyMode?: StudyMode;
-  sentences?: Record<string, [string, string]> | null;
+  hideArt: boolean;
+  studyMode: StudyMode;
+  sentences: Record<string, [string, string]> | null;
+  onKeepCard: (id: string) => void;
+  onDismissCard: (id: string) => void;
+  onPassCard: (id: string, customPace?: number) => CardMemory;
+  onMissCard: (id: string) => { memory: CardMemory; demoted: boolean };
+  onTuneCard: (id: string, pace: number) => CardMemory;
 }) {
   const atlas = useAtlas();
+  const accent = useStore((s) => s.settings.accent);
   const box = useRef<HTMLDivElement>(null);
   const width = useWidth(box);
   const gap = width < 560 ? 10 : 16;
@@ -581,6 +870,8 @@ function VirtualGrid({
   const [typedValue, setTypedValue] = useState<string>("");
   const [isSuccess, setIsSuccess] = useState<boolean>(false);
   const [answerShown, setAnswerShown] = useState<boolean>(false);
+  const [grammarSolved, setGrammarSolved] = useState<boolean>(false);
+  const [grammarWrong, setGrammarWrong] = useState<string[]>([]);
   const typingInputRef = useRef<HTMLInputElement>(null);
   /** The box the caret lives in: it scrolls by itself when the target is longer than the card. */
   const typingPromptRef = useRef<HTMLDivElement>(null);
@@ -594,18 +885,28 @@ function VirtualGrid({
     setSayingId((id) => (id === w.id ? null : w.id));
   };
 
+  const resetTypingState = () => {
+    setTypedValue("");
+    setIsSuccess(false);
+    setAnswerShown(false);
+    setGrammarSolved(false);
+    setGrammarWrong([]);
+  };
+
   const toggleTyping = (w: WordRef, e: React.MouseEvent) => {
     e.stopPropagation();
     if (typingId === w.id) {
       setTypingId(null);
-      setTypedValue("");
-      setIsSuccess(false);
-      setAnswerShown(false);
+      resetTypingState();
+      onDismissCard(w.id);
     } else {
+      if (typingId) onDismissCard(typingId);
+      setSayingId(null);
       setTypingId(w.id);
-      setTypedValue("");
-      setIsSuccess(false);
-      setAnswerShown(false);
+      resetTypingState();
+      onKeepCard(w.id);
+      const audio = getStudyAudio(atlas, studyMode, w, sentences?.[w.id]?.[0] || "", accent);
+      void play(audio.url, audio.text, audio.accent);
       requestAnimationFrame(() => followCaret(typingPromptRef.current));
       setTimeout(() => typingInputRef.current?.focus(), 40);
     }
@@ -636,13 +937,13 @@ function VirtualGrid({
     if (clean(next).length >= clean(target).length && same(next.trimEnd(), target)) {
       setIsSuccess(true);
       void cue("correct");
-      const audioUrl = studyMode === "daily"
-        ? atlas.audio(w, "ex")
-        : studyMode === "ielts"
-          ? atlas.audio(w, "ex2")
-          : atlas.audio(w, "uk");
-      const audioText = isSentence ? (sentences?.[w.id]?.[0] || w.word) : w.word;
-      void play(audioUrl, audioText, "uk");
+      const audio = getStudyAudio(atlas, studyMode, w, sentences?.[w.id]?.[0] || "", accent);
+      void play(audio.url, audio.text, audio.accent);
+      if (studyMode !== "daily") {
+        onPassCard(w.id);
+      } else {
+        onKeepCard(w.id);
+      }
     }
   };
 
@@ -653,15 +954,8 @@ function VirtualGrid({
       window.clearTimeout(timerRef.current[id]);
     }
     setPeeking((prev) => ({ ...prev, [id]: true }));
-    if (studyMode === "daily") {
-      const s = sentences?.[w.id]?.[0] || w.word;
-      void play(atlas.audio(w, "ex"), s, "uk");
-    } else if (studyMode === "ielts") {
-      const s = sentences?.[w.id]?.[0] || w.word;
-      void play(atlas.audio(w, "ex2"), s, "uk");
-    } else {
-      void play(atlas.audio(w, "uk"), w.word, "uk");
-    }
+    const audio = getStudyAudio(atlas, studyMode, w, sentences?.[w.id]?.[0] || "", accent);
+    void play(audio.url, audio.text, audio.accent);
     timerRef.current[id] = window.setTimeout(() => {
       setPeeking((prev) => {
         const next = { ...prev };
@@ -679,15 +973,8 @@ function VirtualGrid({
       window.clearTimeout(timerIpaRef.current[id]);
     }
     setPeekingIpa((prev) => ({ ...prev, [id]: true }));
-    if (studyMode === "daily") {
-      const s = sentences?.[w.id]?.[0] || w.word;
-      void play(atlas.audio(w, "ex"), s, "uk");
-    } else if (studyMode === "ielts") {
-      const s = sentences?.[w.id]?.[0] || w.word;
-      void play(atlas.audio(w, "ex2"), s, "uk");
-    } else {
-      void play(atlas.audio(w, "uk"), w.word, "uk");
-    }
+    const audio = getStudyAudio(atlas, studyMode, w, sentences?.[w.id]?.[0] || "", accent);
+    void play(audio.url, audio.text, audio.accent);
     timerIpaRef.current[id] = window.setTimeout(() => {
       setPeekingIpa((prev) => {
         const next = { ...prev };
@@ -698,7 +985,7 @@ function VirtualGrid({
     }, 1200);
   };
 
-  useEffect(() => {
+  useMountEffect(() => {
     const timers = timerRef.current;
     const ipaTimers = timerIpaRef.current;
     const artTimers = timerArtRef.current;
@@ -707,7 +994,7 @@ function VirtualGrid({
       Object.values(ipaTimers).forEach((t) => window.clearTimeout(t));
       Object.values(artTimers).forEach((t) => window.clearTimeout(t));
     };
-  }, []);
+  });
 
   const visible: React.ReactNode[] = [];
   if (width > 0)
@@ -732,12 +1019,13 @@ function VirtualGrid({
         const sentenceEn = sentencePair?.[0] || "";
         const sentenceZh = sentencePair?.[1] || "";
         const target = isSentence ? (sentenceEn || w.word) : w.word;
-        const hintZh = isSentence ? (sentenceZh || w.zh) : w.zh;
+        const mem = atlasMemory[w.id];
+        const tileAudio = getStudyAudio(atlas, studyMode, w, sentenceEn, accent);
 
         visible.push(
           <button
             key={w.id}
-            className={`tile ${st} ${isPeeking ? "is-peeking-card" : ""} ${isTyping ? "is-typing-card" : ""} ${isSaying ? "is-typing-card" : ""}`}
+            className={`tile ${st} ${isPeeking ? "is-peeking-card" : ""} ${isTyping ? "is-typing-card" : ""} ${isTyping && isSuccess ? "is-done-card" : ""} ${isSaying ? "is-typing-card" : ""}`}
             style={{
               transform: `translate(${c * (cell + gap)}px, ${r * rowH}px)`,
               width: cell,
@@ -763,6 +1051,18 @@ function VirtualGrid({
             <span className="tile-no">
               № {String(w.order + 1).padStart(4, "0")}
             </span>
+            {mem && !isTyping && !isSaying && (
+              <span
+                className={`tile-mem-chip ${mem.misses > 0 ? "is-warn" : mem.due <= now ? "is-due" : ""}`}
+                title={formatCardStageBadge(mem, now)}
+              >
+                {mem.misses > 0
+                  ? `Sai ${mem.misses}/3`
+                  : mem.due <= now
+                    ? "Đến hạn"
+                    : CARD_STAGE_LABELS[clampStage(mem.stage)]}
+              </span>
+            )}
             {isSaying ? (
               <span className="tile-text tile-inline-say" onClick={(e) => e.stopPropagation()}>
                 <span className="tile-say-word" lang="en">
@@ -797,8 +1097,27 @@ function VirtualGrid({
                 }}
               >
                 <div className="tile-typing-header">
-                  <span className="tile-typing-hint" title={hintZh}>
-                    {hintZh}
+                  <span className="tile-typing-hint" title="Nghe lại âm thanh để tự gõ">
+                    <span
+                      className="tile-typing-audio-btn"
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void play(tileAudio.url, tileAudio.text, tileAudio.accent);
+                        typingInputRef.current?.focus();
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.stopPropagation();
+                          void play(tileAudio.url, tileAudio.text, tileAudio.accent);
+                          typingInputRef.current?.focus();
+                        }
+                      }}
+                      aria-label="Nghe lại âm thanh"
+                    >
+                      <Volume2 size={12} /> <span>Nghe</span>
+                    </span>
                   </span>
                   {isSuccess && (
                     <span className="tile-typing-done" role="status">
@@ -812,15 +1131,17 @@ function VirtualGrid({
                       tabIndex={0}
                       onClick={(e) => {
                         e.stopPropagation();
+                        onMissCard(w.id);
                         setAnswerShown(true);
                       }}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.stopPropagation();
+                          onMissCard(w.id);
                           setAnswerShown(true);
                         }
                       }}
-                      title="Xem đáp án (bỏ lượt này)"
+                      title="Xem đáp án (tính 1 lần sai — sai 3 lần lùi mốc)"
                       aria-label="Xem đáp án"
                     >
                       Đáp án
@@ -833,11 +1154,13 @@ function VirtualGrid({
                     onClick={(e) => {
                       e.stopPropagation();
                       setTypingId(null);
+                      onDismissCard(w.id);
                     }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         e.stopPropagation();
                         setTypingId(null);
+                        onDismissCard(w.id);
                       }
                     }}
                     title="Đóng chế độ gõ (Esc)"
@@ -847,8 +1170,6 @@ function VirtualGrid({
                   </span>
                 </div>
                 {isSuccess && !answerShown ? (
-                  // Finishing the exercise must not paint the answer across the card: the
-                  // learner sees that it was right, and asks for the sentence if they want it.
                   <div className="tile-typing-done-line">
                     <span>Đúng {Array.from(clean(target)).length} ký tự.</span>
                     <span
@@ -884,26 +1205,55 @@ function VirtualGrid({
                     ))}
                   </div>
                 )}
-                <input
-                  ref={typingInputRef}
-                  className="tile-typing-input"
-                  value={typedValue}
-                  readOnly={answerShown}
-                  onChange={(ev) => handleTypingChange(ev.target.value, target, w)}
-                  onKeyDown={(ev) => {
-                    if (ev.key === "Escape") {
-                      ev.stopPropagation();
+                {isSuccess && (
+                  <TypingFollowup
+                    wordId={w.id}
+                    studyMode={studyMode}
+                    target={target}
+                    mem={mem}
+                    now={now}
+                    grammarSolved={grammarSolved}
+                    grammarWrong={grammarWrong}
+                    onPickGrammar={(choiceId, correctId) => {
+                      if (choiceId === correctId) {
+                        setGrammarSolved(true);
+                        void cue("correct");
+                        onPassCard(w.id);
+                      } else {
+                        setGrammarWrong((prev) => (prev.includes(choiceId) ? prev : [...prev, choiceId]));
+                        onMissCard(w.id);
+                      }
+                    }}
+                    onTune={(pace) => onTuneCard(w.id, pace)}
+                    onHideCard={() => {
                       setTypingId(null);
-                    }
-                  }}
-                  onClick={(ev) => ev.stopPropagation()}
-                  autoFocus
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-label="Gõ từ để luyện tập"
-                />
+                      onDismissCard(w.id);
+                    }}
+                  />
+                )}
+                {!isSuccess && (
+                  <input
+                    ref={typingInputRef}
+                    className="tile-typing-input"
+                    value={typedValue}
+                    readOnly={answerShown}
+                    onChange={(ev) => handleTypingChange(ev.target.value, target, w)}
+                    onKeyDown={(ev) => {
+                      if (ev.key === "Escape") {
+                        ev.stopPropagation();
+                        setTypingId(null);
+                        onDismissCard(w.id);
+                      }
+                    }}
+                    onClick={(ev) => ev.stopPropagation()}
+                    autoFocus
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-label="Gõ từ để luyện tập"
+                  />
+                )}
               </span>
             ) : isSentence ? (
               <span className="tile-text tile-text-sentence">
@@ -1089,17 +1439,31 @@ function VirtualGrid({
 function VirtualList({
   items,
   cards,
+  atlasMemory,
+  now,
   hideWords,
-  hideArt = false,
-  studyMode = "word",
+  hideArt,
+  studyMode,
   sentences,
+  onKeepCard,
+  onDismissCard,
+  onPassCard,
+  onMissCard,
+  onTuneCard,
 }: {
   items: WordRef[];
   cards: Record<string, { s: number; st: number }>;
+  atlasMemory: Record<string, CardMemory>;
+  now: number;
   hideWords: boolean;
-  hideArt?: boolean;
-  studyMode?: StudyMode;
-  sentences?: Record<string, [string, string]> | null;
+  hideArt: boolean;
+  studyMode: StudyMode;
+  sentences: Record<string, [string, string]> | null;
+  onKeepCard: (id: string) => void;
+  onDismissCard: (id: string) => void;
+  onPassCard: (id: string, customPace?: number) => CardMemory;
+  onMissCard: (id: string) => { memory: CardMemory; demoted: boolean };
+  onTuneCard: (id: string, pace: number) => CardMemory;
 }) {
   const atlas = useAtlas();
   const accent = useStore((s) => s.settings.accent);
@@ -1120,6 +1484,8 @@ function VirtualList({
   const [typedValue, setTypedValue] = useState<string>("");
   const [isSuccess, setIsSuccess] = useState<boolean>(false);
   const [answerShown, setAnswerShown] = useState<boolean>(false);
+  const [grammarSolved, setGrammarSolved] = useState<boolean>(false);
+  const [grammarWrong, setGrammarWrong] = useState<string[]>([]);
   const typingInputRef = useRef<HTMLInputElement>(null);
   /** The box the caret lives in: it scrolls by itself when the target is longer than the card. */
   const typingPromptRef = useRef<HTMLDivElement>(null);
@@ -1133,18 +1499,28 @@ function VirtualList({
     setSayingId((id) => (id === w.id ? null : w.id));
   };
 
+  const resetTypingState = () => {
+    setTypedValue("");
+    setIsSuccess(false);
+    setAnswerShown(false);
+    setGrammarSolved(false);
+    setGrammarWrong([]);
+  };
+
   const toggleTyping = (w: WordRef, e: React.MouseEvent) => {
     e.stopPropagation();
     if (typingId === w.id) {
       setTypingId(null);
-      setTypedValue("");
-      setIsSuccess(false);
-      setAnswerShown(false);
+      resetTypingState();
+      onDismissCard(w.id);
     } else {
+      if (typingId) onDismissCard(typingId);
+      setSayingId(null);
       setTypingId(w.id);
-      setTypedValue("");
-      setIsSuccess(false);
-      setAnswerShown(false);
+      resetTypingState();
+      onKeepCard(w.id);
+      const audio = getStudyAudio(atlas, studyMode, w, sentences?.[w.id]?.[0] || "", accent);
+      void play(audio.url, audio.text, audio.accent);
       requestAnimationFrame(() => followCaret(typingPromptRef.current));
       setTimeout(() => typingInputRef.current?.focus(), 40);
     }
@@ -1175,13 +1551,13 @@ function VirtualList({
     if (clean(next).length >= clean(target).length && same(next.trimEnd(), target)) {
       setIsSuccess(true);
       void cue("correct");
-      const audioUrl = studyMode === "daily"
-        ? atlas.audio(w, "ex")
-        : studyMode === "ielts"
-          ? atlas.audio(w, "ex2")
-          : atlas.audio(w, "uk");
-      const audioText = isSentence ? (sentences?.[w.id]?.[0] || w.word) : w.word;
-      void play(audioUrl, audioText, "uk");
+      const audio = getStudyAudio(atlas, studyMode, w, sentences?.[w.id]?.[0] || "", accent);
+      void play(audio.url, audio.text, audio.accent);
+      if (studyMode !== "daily") {
+        onPassCard(w.id);
+      } else {
+        onKeepCard(w.id);
+      }
     }
   };
 
@@ -1192,15 +1568,8 @@ function VirtualList({
       window.clearTimeout(timerRef.current[id]);
     }
     setPeeking((prev) => ({ ...prev, [id]: true }));
-    if (studyMode === "daily") {
-      const s = sentences?.[w.id]?.[0] || w.word;
-      void play(atlas.audio(w, "ex"), s, "uk");
-    } else if (studyMode === "ielts") {
-      const s = sentences?.[w.id]?.[0] || w.word;
-      void play(atlas.audio(w, "ex2"), s, "uk");
-    } else {
-      void play(atlas.audio(w, "uk"), w.word, "uk");
-    }
+    const audio = getStudyAudio(atlas, studyMode, w, sentences?.[w.id]?.[0] || "", accent);
+    void play(audio.url, audio.text, audio.accent);
     timerRef.current[id] = window.setTimeout(() => {
       setPeeking((prev) => {
         const next = { ...prev };
@@ -1218,15 +1587,8 @@ function VirtualList({
       window.clearTimeout(timerIpaRef.current[id]);
     }
     setPeekingIpa((prev) => ({ ...prev, [id]: true }));
-    if (studyMode === "daily") {
-      const s = sentences?.[w.id]?.[0] || w.word;
-      void play(atlas.audio(w, "ex"), s, "uk");
-    } else if (studyMode === "ielts") {
-      const s = sentences?.[w.id]?.[0] || w.word;
-      void play(atlas.audio(w, "ex2"), s, "uk");
-    } else {
-      void play(atlas.audio(w, "uk"), w.word, "uk");
-    }
+    const audio = getStudyAudio(atlas, studyMode, w, sentences?.[w.id]?.[0] || "", accent);
+    void play(audio.url, audio.text, audio.accent);
     timerIpaRef.current[id] = window.setTimeout(() => {
       setPeekingIpa((prev) => {
         const next = { ...prev };
@@ -1237,7 +1599,7 @@ function VirtualList({
     }, 1200);
   };
 
-  useEffect(() => {
+  useMountEffect(() => {
     const timers = timerRef.current;
     const ipaTimers = timerIpaRef.current;
     const artTimers = timerArtRef.current;
@@ -1246,7 +1608,7 @@ function VirtualList({
       Object.values(ipaTimers).forEach((t) => window.clearTimeout(t));
       Object.values(artTimers).forEach((t) => window.clearTimeout(t));
     };
-  }, []);
+  });
 
   return (
     <div ref={box} className="vlist" style={{ height: items.length * rowH }}>
@@ -1263,12 +1625,13 @@ function VirtualList({
         const sentenceEn = sentencePair?.[0] || "";
         const sentenceZh = sentencePair?.[1] || "";
         const target = isSentence ? (sentenceEn || w.word) : w.word;
-        const hintZh = isSentence ? (sentenceZh || w.zh) : w.zh;
+        const mem = atlasMemory[w.id];
+        const rowAudio = getStudyAudio(atlas, studyMode, w, sentenceEn, accent);
 
         return (
           <div
             key={w.id}
-            className={`row ${isPeeking ? "is-peeking-row" : ""} ${isTyping ? "is-typing-row" : ""} ${isSaying ? "is-saying-row" : ""}`}
+            className={`row ${isPeeking ? "is-peeking-row" : ""} ${isTyping ? "is-typing-row" : ""} ${isTyping && isSuccess ? "is-done-row" : ""} ${isSaying ? "is-saying-row" : ""}`}
             style={{ transform: `translateY(${(a + i) * rowH}px)` }}
             onClick={() => {
               if (isTyping) {
@@ -1322,8 +1685,27 @@ function VirtualList({
                   typingInputRef.current?.focus();
                 }}
               >
-                <div className="row-typing-hint" title={hintZh}>
-                  <span className="row-typing-hint-text">{hintZh}</span>
+                <div className="row-typing-hint" title="Nghe lại âm thanh để tự gõ">
+                  <span
+                    className="row-typing-audio-btn"
+                    role="button"
+                    tabIndex={0}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void play(rowAudio.url, rowAudio.text, rowAudio.accent);
+                      typingInputRef.current?.focus();
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.stopPropagation();
+                        void play(rowAudio.url, rowAudio.text, rowAudio.accent);
+                        typingInputRef.current?.focus();
+                      }
+                    }}
+                    aria-label="Nghe lại âm thanh"
+                  >
+                    <Volume2 size={13} /> <span>Nghe lại</span>
+                  </span>
                   {isSuccess && (
                     <span className="row-typing-done" role="status">
                       ✓ Chính xác!
@@ -1336,9 +1718,10 @@ function VirtualList({
                       tabIndex={0}
                       onClick={(e) => {
                         e.stopPropagation();
+                        onMissCard(w.id);
                         setAnswerShown(true);
                       }}
-                      title="Xem đáp án (bỏ lượt này)"
+                      title="Xem đáp án (tính 1 lần sai — sai 3 lần lùi mốc)"
                       aria-label="Xem đáp án"
                     >
                       Đáp án
@@ -1375,26 +1758,57 @@ function VirtualList({
                     ))}
                   </div>
                 )}
-                <input
-                  ref={typingInputRef}
-                  className="row-typing-input"
-                  value={typedValue}
-                  readOnly={answerShown}
-                  onChange={(ev) => handleTypingChange(ev.target.value, target, w)}
-                  onKeyDown={(ev) => {
-                    if (ev.key === "Escape") {
-                      ev.stopPropagation();
-                      setTypingId(null);
-                    }
-                  }}
-                  onClick={(ev) => ev.stopPropagation()}
-                  autoFocus
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-label="Gõ từ để luyện tập"
-                />
+                {!isSuccess && (
+                  <input
+                    ref={typingInputRef}
+                    className="row-typing-input"
+                    value={typedValue}
+                    readOnly={answerShown}
+                    onChange={(ev) => handleTypingChange(ev.target.value, target, w)}
+                    onKeyDown={(ev) => {
+                      if (ev.key === "Escape") {
+                        ev.stopPropagation();
+                        setTypingId(null);
+                        onDismissCard(w.id);
+                      }
+                    }}
+                    onClick={(ev) => ev.stopPropagation()}
+                    autoFocus
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-label="Gõ từ để luyện tập"
+                  />
+                )}
+                {isSuccess && (
+                  <div className="row-typing-followup" onClick={(e) => e.stopPropagation()}>
+                    <TypingFollowup
+                      wordId={w.id}
+                      studyMode={studyMode}
+                      target={target}
+                      mem={mem}
+                      now={now}
+                      grammarSolved={grammarSolved}
+                      grammarWrong={grammarWrong}
+                      onPickGrammar={(choiceId, correctId) => {
+                        if (choiceId === correctId) {
+                          setGrammarSolved(true);
+                          void cue("correct");
+                          onPassCard(w.id);
+                        } else {
+                          setGrammarWrong((prev) => (prev.includes(choiceId) ? prev : [...prev, choiceId]));
+                          onMissCard(w.id);
+                        }
+                      }}
+                      onTune={(pace) => onTuneCard(w.id, pace)}
+                      onHideCard={() => {
+                        setTypingId(null);
+                        onDismissCard(w.id);
+                      }}
+                    />
+                  </div>
+                )}
               </div>
             ) : isSentence ? (
               <>
@@ -1495,6 +1909,18 @@ function VirtualList({
             >
               <Mic size={15} />
             </span>
+            {mem && !isTyping && (
+              <span
+                className={`row-mem-chip ${mem.misses > 0 ? "is-warn" : mem.due <= now ? "is-due" : ""}`}
+                title={formatCardStageBadge(mem, now)}
+              >
+                {mem.misses > 0
+                  ? `Sai ${mem.misses}/3`
+                  : mem.due <= now
+                    ? "Đến hạn"
+                    : CARD_STAGE_LABELS[clampStage(mem.stage)]}
+              </span>
+            )}
             <span
               className={`row-dot ${card ? (card.st === 2 && card.s >= 21 ? "is-mastered" : "is-learning") : ""}`}
             />

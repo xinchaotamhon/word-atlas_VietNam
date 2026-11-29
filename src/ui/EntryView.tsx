@@ -1,11 +1,19 @@
-import { Bookmark, BookmarkCheck, Lightbulb, Mic, Share2 } from "lucide-react";
+import { Bookmark, BookmarkCheck, Eye, EyeOff, Lightbulb, Mic, Share2, Sliders } from "lucide-react";
 import { useEffect } from "react";
 import type { Entry, WordRef } from "../atlas/types";
 import { useAtlas } from "../atlas/context";
 import { play } from "../lib/audio";
 import { splitHighlight, splitPair } from "../lib/text";
+import {
+  CARD_STAGE_LABELS,
+  clampPace,
+  clampStage,
+  formatCardStageBadge,
+  formatDurationVi,
+  stageIntervalMs,
+} from "../store/cardMemory";
 import { formatInterval, isMastered } from "../store/srs";
-import { toggleBookmark, useStore } from "../store/store";
+import { passAtlasCard, resetAtlasCard, toggleBookmark, tuneAtlasCard, useStore } from "../store/store";
 import { Illustration } from "./Illustration";
 import { Speak } from "./Speak";
 import { VoiceLab } from "./PronounceCheck";
@@ -53,10 +61,11 @@ export function Pronounce({ entry, refw }: { entry: Entry; refw: WordRef | Entry
   );
 }
 
-export function EntryView({ entry, mode = "detail", eager = true }: { entry: Entry; mode?: "detail" | "intro" | "reveal"; eager?: boolean }) {
+export function EntryView({ entry, mode = "detail" }: { entry: Entry; mode?: "detail" | "intro" }) {
   const atlas = useAtlas();
   const ref = atlas.byId.get(entry.id);
   const card = useStore((s) => s.progress.cards[entry.id]);
+  const atlasMem = useStore((s) => s.progress.atlasMemory[entry.id]);
   const saved = useStore((s) => s.progress.bookmarks.includes(entry.id));
   const accent = useStore((s) => s.settings.accent);
   const topicIdx = atlas.topics.findIndex((t) => t[0] === entry.topic);
@@ -79,7 +88,7 @@ export function EntryView({ entry, mode = "detail", eager = true }: { entry: Ent
   return (
     <article className={`entry entry-${mode}`}>
       <div className="entry-art">
-        <Illustration src={atlas.img(entry)} word={entry.w} topic={topicIdx} eager={eager} alt={`Hình minh họa cho ${entry.w}`} />
+        <Illustration src={atlas.img(entry)} word={entry.w} topic={topicIdx} eager alt={`Hình minh họa cho ${entry.w}`} />
       </div>
       <div className="entry-body">
         <header className="entry-head">
@@ -225,6 +234,45 @@ export function EntryView({ entry, mode = "detail", eager = true }: { entry: Ent
           <p className="memory-note">
             {card.due <= Date.now() ? "Có thể ôn tập ngay" : `Lần ôn tiếp theo sau ${formatInterval(card.due - Date.now())}`} · Độ bền trí nhớ {card.s < 1 ? "<1" : Math.round(card.s)} ngày · Đã ôn {card.reps} lần
           </p>
+        )}
+
+        {mode === "detail" && (
+          <section className="card-mem-panel" aria-label="Nhịp nhớ riêng của thẻ">
+            <div className="card-mem-head">
+              <span className="eyebrow">
+                <Sliders size={14} /> Trí nhớ riêng của thẻ (6h → 1-2-4-7-15-30d)
+              </span>
+              <span className="chip chip-status">
+                {atlasMem ? formatCardStageBadge(atlasMem, Date.now()) : "Chưa hẹn giờ ôn"}
+              </span>
+            </div>
+            <label className="card-mem-slider">
+              <span>
+                Tốc độ lặp lại: <b>{clampPace(atlasMem?.pace ?? 1).toFixed(2).replace(/\.00$/, "")}×</b> (
+                {formatDurationVi(stageIntervalMs(clampStage(atlasMem?.stage ?? 0), atlasMem?.pace ?? 1))} ở mốc{" "}
+                {CARD_STAGE_LABELS[clampStage(atlasMem?.stage ?? 0)]})
+              </span>
+              <input
+                type="range"
+                min={0.25}
+                max={2}
+                step={0.25}
+                value={clampPace(atlasMem?.pace ?? 1)}
+                onChange={(e) => tuneAtlasCard(entry.id, Number(e.target.value))}
+                aria-label="Điều chỉnh thời gian học lại của thẻ"
+              />
+            </label>
+            <div className="card-mem-actions">
+              <button type="button" className="chip-btn" onClick={() => passAtlasCard(entry.id)}>
+                <EyeOff size={14} /> Ẩn & hẹn ôn ({CARD_STAGE_LABELS[clampStage((atlasMem?.stage ?? -1) + 1)]})
+              </button>
+              {atlasMem && (
+                <button type="button" className="chip-btn" onClick={() => resetAtlasCard(entry.id)}>
+                  <Eye size={14} /> Mở lại thẻ ngay
+                </button>
+              )}
+            </div>
+          </section>
         )}
       </div>
     </article>

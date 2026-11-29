@@ -39,6 +39,7 @@ const SENTENCES = JSON.parse(
 );
 const SENTENCE_WORD = "cathedral";
 const SENTENCE = SENTENCES[SENTENCE_WORD][0];
+const SENTENCE_VI = SENTENCES[SENTENCE_WORD][1];
 const WORD = "library";
 
 const results = [];
@@ -121,8 +122,13 @@ const tickInside = (page) =>
     return t.bottom <= c.bottom + 1 && t.top >= c.top - 1 && t.width > 0;
   }, CARD);
 
-/** The same five promises for a sentence card and for a one-word card. */
-async function typingChecks(page, pageErrors, { target, label }) {
+/** The same promises for a sentence card and for a one-word card. */
+async function typingChecks(page, pageErrors, { target, forbiddenHint, expectGrammar, isList, label }) {
+  const hintText = await page.evaluate(
+    () => document.querySelector(".tile-typing-hint, .row-typing-hint")?.textContent?.trim() ?? "",
+  );
+  check(`${label}: opens with audio button only (no translated hint)`, hintText.includes("Nghe") && (!forbiddenHint || !hintText.includes(forbiddenHint.slice(0, 12))), JSON.stringify(hintText));
+
   const opened = await promptText(page);
   check(`${label}: opens masked`, maskedOnly(opened, target), JSON.stringify(opened?.slice(0, 24)));
   check(`${label}: opens with no target letter`, ![...lettersOf(target)].some((c) => opened?.toLowerCase().includes(c)));
@@ -156,6 +162,19 @@ async function typingChecks(page, pageErrors, { target, label }) {
   check(`${label}: finishing does not print the target on the card`, !text.includes(target), text.replace(/\s+/g, " ").slice(0, 60));
   check(`${label}: finishing announces itself`, (await tickInside(page)) === true);
   check(`${label}: the tick is not clipped`, await page.locator(".tile-typing-done, .row-typing-done").first().isVisible());
+  if (expectGrammar) {
+    const grammarBtns = await page.locator(".tile-grammar-btn").count();
+    check(`${label}: shows 3 daily grammar choices`, grammarBtns === 3, `count=${grammarBtns}`);
+    if (!isList) {
+      const grammarFit = await page.evaluate(() => {
+        const card = document.querySelector(".tile");
+        const box = document.querySelector(".tile-grammar-box");
+        if (!card || !box) return null;
+        return Math.round(box.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom);
+      });
+      check(`${label}: daily grammar quiz fits inside card`, grammarFit !== null && grammarFit <= 1, `delta=${grammarFit}`);
+    }
+  }
   const fitDone = await overflow(page);
   check(`${label}: finished state fits the card`, fitDone !== null && fitDone.overflow <= 1, JSON.stringify(fitDone));
 
@@ -222,13 +241,59 @@ try {
 
 try {
   await run(browser, { width: 390, height: 844, mode: "daily", query: SENTENCE_WORD }, (page, errs) =>
-    typingChecks(page, errs, { target: SENTENCE, label: "sentence 390px" }));
+    typingChecks(page, errs, { target: SENTENCE, forbiddenHint: SENTENCE_VI, expectGrammar: true, isList: false, label: "sentence 390px" }));
   await run(browser, { width: 1280, height: 900, mode: "daily", query: SENTENCE_WORD }, (page, errs) =>
-    typingChecks(page, errs, { target: SENTENCE, label: "sentence 1280px" }));
+    typingChecks(page, errs, { target: SENTENCE, forbiddenHint: SENTENCE_VI, expectGrammar: true, isList: false, label: "sentence 1280px" }));
   await run(browser, { width: 1280, height: 900, view: "list", mode: "daily", query: SENTENCE_WORD }, (page, errs) =>
-    typingChecks(page, errs, { target: SENTENCE, label: "sentence list" }));
+    typingChecks(page, errs, { target: SENTENCE, forbiddenHint: SENTENCE_VI, expectGrammar: true, isList: true, label: "sentence list" }));
   await run(browser, { width: 1280, height: 900, query: WORD }, (page, errs) =>
-    typingChecks(page, errs, { target: WORD, label: "word" }));
+    typingChecks(page, errs, { target: WORD, forbiddenHint: "", expectGrammar: false, isList: false, label: "word" }));
+
+  // Verify mode=daily persists across topic/POS filters and Arena renders cleanly
+  const navCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const navPage = await navCtx.newPage();
+  const navErrors = [];
+  navPage.on("pageerror", (e) => navErrors.push(e.message));
+  await navPage.goto(`${url}/#/atlas?mode=daily`, { waitUntil: "domcontentloaded", timeout: 120_000 });
+  await navPage.waitForSelector(`${CARD}, .onboard`, { timeout: 90_000 });
+  if (await navPage.locator(".onboard").count()) await navPage.locator(".onboard .btn-xl").click();
+  await navPage.waitForSelector('[aria-label="Chủ đề"] .chip-btn', { timeout: 30_000 });
+  await navPage.locator('[aria-label="Chủ đề"] .chip-btn').nth(1).click();
+  await navPage.waitForTimeout(200);
+  check("mode=daily persists after topic change", navPage.url().includes("mode=daily"), navPage.url());
+  await navPage.locator('[aria-label="Từ loại"] .chip-btn').nth(1).click();
+  await navPage.waitForTimeout(200);
+  check("POS filter appends pos=v and keeps mode=daily", navPage.url().includes("pos=v") && navPage.url().includes("mode=daily"), navPage.url());
+  await navPage.goto(`${url}/#/arena`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector(".arena-page", { timeout: 30_000 });
+  await navPage.locator('.arena-choice-card', { hasText: 'P2P Trực tiếp' }).click();
+  await navPage.waitForTimeout(150);
+  const p2pReady = !(await navPage.locator('.arena-warn-box').count());
+  check("Arena P2P card active without placeholder warning", p2pReady);
+  check("Arena route renders with animal badge and zero errors", (await navPage.locator(".arena-avatar").count()) >= 1 && navErrors.length === 0, navErrors.join(" | "));
+  await navCtx.close();
+
+  // Verify AmbiencePicker "Nhạc của bạn" opens, adds URL track cleanly, and fits on 390px mobile
+  const ambCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const ambPage = await ambCtx.newPage();
+  const ambErrors = [];
+  ambPage.on("pageerror", (e) => ambErrors.push(e.message));
+  await ambPage.goto(`${url}/#/`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await ambPage.waitForSelector(".amb-btn, .onboard", { timeout: 30_000 });
+  if (await ambPage.locator(".onboard").count()) await ambPage.locator(".onboard .btn-xl").click();
+  await ambPage.locator(".amb-btn").click();
+  await ambPage.waitForSelector('.amb-tabs [role="tab"]', { timeout: 10_000 });
+  await ambPage.locator('.amb-tabs [role="tab"]').nth(1).click();
+  await ambPage.waitForSelector(".amb-url-input", { timeout: 10_000 });
+  await ambPage.locator(".amb-url-input").fill("https://example.com/study-lofi.mp3");
+  await ambPage.locator(".amb-url-add").click();
+  await ambPage.waitForSelector(".amb-track", { timeout: 10_000 });
+  const popFit = await ambPage.evaluate(() => {
+    const r = document.querySelector(".amb-pop")?.getBoundingClientRect();
+    return r ? { left: Math.round(r.left), right: Math.round(r.right), vw: document.documentElement.clientWidth } : null;
+  });
+  check("Custom music tab adds track and fits 390px viewport", !!popFit && popFit.left >= 0 && popFit.right <= popFit.vw + 1 && ambErrors.length === 0, JSON.stringify(popFit));
+  await ambCtx.close();
 } finally {
   await browser.close();
   server?.kill();

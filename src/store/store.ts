@@ -1,6 +1,16 @@
 import { useSyncExternalStore } from "react";
 import type { Accent } from "../atlas/types";
 import type { CardState, Grade } from "./srs";
+import {
+  type CardMemory,
+  MAX_CARD_STAGE,
+  clampPace,
+  clampStage,
+  missCardMemory,
+  passCardMemory,
+  tuneCardMemory,
+} from "./cardMemory";
+import { idbGet, idbSet } from "./idb";
 
 export type QuizKind = "meaning" | "picture" | "listen" | "spell";
 export type Step = { id: string; kind: "intro" } | { id: string; kind: QuizKind; retry?: boolean; options?: string[] };
@@ -38,6 +48,8 @@ export interface Progress {
   version: 2;
   datasetId: string;
   cards: Record<string, CardState>;
+  /** Per-card spaced memory (6h -> 1 -> 2 -> 4 -> 7 -> 15 -> 30 days) for Atlas cards. */
+  atlasMemory: Record<string, CardMemory>;
   bookmarks: string[];
   days: Record<string, DayStat>;
   typing: TypingRound[];
@@ -88,6 +100,7 @@ export const emptyProgress = (datasetId: string): Progress => ({
   version: 2,
   datasetId,
   cards: {},
+  atlasMemory: {},
   bookmarks: [],
   days: {},
   typing: [],
@@ -140,10 +153,33 @@ function validCard(v: unknown): v is CardState {
   );
 }
 
+function validCardMemory(v: unknown): v is CardMemory {
+  return (
+    isObj(v) &&
+    num(v.stage, 0, MAX_CARD_STAGE) &&
+    num(v.due, 0) &&
+    num(v.pace, 0.25, 2) &&
+    num(v.misses, 0, 10) &&
+    num(v.reps, 0) &&
+    num(v.last, 0)
+  );
+}
+
 export function sanitizeProgress(v: unknown, datasetId: string): Progress {
   const out = emptyProgress(datasetId);
-  if (!isObj(v) || v.version !== 2) return out;
+  if (!isObj(v) || (v.version !== 2 && v.version !== 3)) return out;
   if (isObj(v.cards)) for (const [k, c] of Object.entries(v.cards)) if (validCard(c)) out.cards[k] = c;
+  if (isObj(v.atlasMemory))
+    for (const [k, m] of Object.entries(v.atlasMemory))
+      if (validCardMemory(m))
+        out.atlasMemory[k] = {
+          stage: clampStage(m.stage),
+          due: m.due,
+          pace: clampPace(m.pace),
+          misses: Math.round(m.misses),
+          reps: Math.round(m.reps),
+          last: m.last,
+        };
   if (Array.isArray(v.bookmarks)) out.bookmarks = v.bookmarks.filter((x): x is string => typeof x === "string").slice(0, 20000);
   if (Array.isArray(v.mistakes)) out.mistakes = v.mistakes.filter((x): x is string => typeof x === "string").slice(0, 300);
   if (isObj(v.days))
@@ -214,12 +250,37 @@ function scheduleSave() {
   saveTimer = window.setTimeout(flush, 250);
 }
 
+function progressEmpty(p: Progress): boolean {
+  return (
+    Object.keys(p.cards).length === 0 &&
+    Object.keys(p.atlasMemory).length === 0 &&
+    p.bookmarks.length === 0 &&
+    Object.keys(p.days).length === 0
+  );
+}
+
+async function hydrateFromIdb(datasetId: string) {
+  if (typeof window === "undefined") return;
+  const saved = await idbGet<unknown>(progressKey(datasetId));
+  if (!saved || dirty || state.progress.datasetId !== datasetId || !progressEmpty(state.progress)) return;
+  const restored = sanitizeProgress(saved, datasetId);
+  if (progressEmpty(restored)) return;
+  write(progressKey(datasetId), restored);
+  state = { ...state, progress: restored };
+  emit();
+}
+
 export function flush() {
   window.clearTimeout(saveTimer);
   if (!dirty) return;
   dirty = false;
-  const progressOk = loadedId !== state.progress.datasetId || write(progressKey(state.progress.datasetId), state.progress);
-  const ok = progressOk && write(SETTINGS_KEY, state.settings);
+  const progressWritten = loadedId !== state.progress.datasetId || write(progressKey(state.progress.datasetId), state.progress);
+  const settingsWritten = write(SETTINGS_KEY, state.settings);
+  const ok = progressWritten && settingsWritten;
+  if (loadedId === state.progress.datasetId) {
+    void idbSet(progressKey(state.progress.datasetId), state.progress);
+  }
+  void idbSet(SETTINGS_KEY, state.settings);
   if (ok === state.saveError) {
     state = { ...state, saveError: !ok };
     emit();
@@ -229,6 +290,15 @@ export function flush() {
 if (typeof window !== "undefined") {
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flush());
+  if (!read(SETTINGS_KEY)) {
+    void idbGet<unknown>(SETTINGS_KEY).then((saved) => {
+      if (!saved || dirty) return;
+      const restored = sanitizeSettings(saved);
+      write(SETTINGS_KEY, restored);
+      state = { ...state, settings: restored };
+      emit();
+    });
+  }
   // Another tab saved: adopt its data instead of keeping a stale copy.
   window.addEventListener("storage", (e) => {
     if (!e.newValue) return;
@@ -255,6 +325,7 @@ export const store = {
     state = { ...state, progress: sanitizeProgress(read(progressKey(datasetId)), datasetId) };
     loadedId = datasetId;
     emit();
+    void hydrateFromIdb(datasetId);
   },
   progress(fn: (p: Progress) => Progress) {
     state = { ...state, progress: fn(state.progress) };
@@ -289,6 +360,47 @@ export function toggleBookmark(id: string) {
     ...p,
     bookmarks: p.bookmarks.includes(id) ? p.bookmarks.filter((x) => x !== id) : [id, ...p.bookmarks],
   }));
+}
+
+/** Advance a card's Atlas spaced-memory schedule (6h -> 1 -> 2 -> 4 -> 7 -> 15 -> 30d). */
+export function passAtlasCard(id: string, customPace?: number): CardMemory {
+  const now = Date.now();
+  const next = passCardMemory(state.progress.atlasMemory[id], now, customPace);
+  store.progress((p) => ({
+    ...p,
+    atlasMemory: { ...p.atlasMemory, [id]: next },
+  }));
+  return next;
+}
+
+/** Record an Atlas card error; automatically demotes one stage after 3 misses. */
+export function missAtlasCard(id: string): { memory: CardMemory; demoted: boolean } {
+  const res = missCardMemory(state.progress.atlasMemory[id], Date.now());
+  store.progress((p) => ({
+    ...p,
+    atlasMemory: { ...p.atlasMemory, [id]: res.memory },
+  }));
+  return res;
+}
+
+/** Adjust an individual card's spaced-review pace slider (0.25x .. 2.0x). */
+export function tuneAtlasCard(id: string, pace: number): CardMemory {
+  const next = tuneCardMemory(state.progress.atlasMemory[id], pace, Date.now());
+  store.progress((p) => ({
+    ...p,
+    atlasMemory: { ...p.atlasMemory, [id]: next },
+  }));
+  return next;
+}
+
+/** Clear a card's hidden schedule so it immediately returns to the active deck. */
+export function resetAtlasCard(id: string) {
+  store.progress((p) => {
+    if (!p.atlasMemory[id]) return p;
+    const nextMemory = { ...p.atlasMemory };
+    delete nextMemory[id];
+    return { ...p, atlasMemory: nextMemory };
+  });
 }
 
 /* ---------- backup ---------- */
