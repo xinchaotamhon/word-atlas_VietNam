@@ -3,7 +3,16 @@ import { transition } from "./motion";
 
 export type Route =
   | { page: "today" }
-  | { page: "atlas"; topic?: string; level?: string; pos?: string; q?: string; view?: string; mode?: "word" | "daily" | "ielts" }
+  | {
+      page: "atlas";
+      topic?: string;
+      level?: string;
+      pos?: string;
+      grammar?: string;
+      q?: string;
+      view?: string;
+      mode?: "word" | "daily" | "ielts";
+    }
   | { page: "learn" }
   | { page: "practice" }
   | { page: "arena" }
@@ -30,6 +39,7 @@ function parse(hash: string): Location {
       topic: params.get("topic") || undefined,
       level: params.get("level") || undefined,
       pos: params.get("pos") || undefined,
+      grammar: params.get("grammar") || undefined,
       q: params.get("q") || undefined,
       view: params.get("view") || undefined,
       mode,
@@ -50,6 +60,7 @@ export function href(route: Route, word?: string | null) {
     if (route.topic) params.set("topic", route.topic);
     if (route.level) params.set("level", route.level);
     if (route.pos) params.set("pos", route.pos);
+    if (route.grammar) params.set("grammar", route.grammar);
     if (route.q) params.set("q", route.q);
     if (route.view) params.set("view", route.view);
     if (route.mode && route.mode !== "word") params.set("mode", route.mode);

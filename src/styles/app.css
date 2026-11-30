@@ -6435,18 +6435,22 @@ a:hover .mark-needle,
 .tile-grammar-choices {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 3px;
 }
 
 .tile-grammar-btn {
-  padding: 2px 6px;
+  padding: 2px 5px;
   border-radius: 6px;
   border: 1px solid var(--line-strong);
   background: var(--card);
   color: var(--ink);
-  font-size: 10.5px;
+  font-size: 9.8px;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.2;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
   transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }

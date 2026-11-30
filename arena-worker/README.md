@@ -9,5 +9,4 @@ cd arena-worker
 npx wrangler deploy
 ```
 
-Sau khi triển khai, sao chép URL `https://<worker>.workers.dev` (hoặc `wss://<worker>.workers.dev`) dán vào mục **Cloudflare Edge Relay** trong trang **Đấu trường**.
-
+Bản phát hành mặc định đã tích hợp sẵn máy chủ Edge Relay này để đấu 1 chạm; nếu muốn tự vận hành máy chủ riêng, triển khai Worker trên rồi dán URL `https://<worker>.workers.dev` (hoặc `wss://<worker>.workers.dev`) vào mục **Máy chủ riêng (nâng cao)** trong trang **Đấu trường**.

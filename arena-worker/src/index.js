@@ -50,10 +50,19 @@ export default {
   },
 };
 
+function safeDeserialize(ws) {
+  try {
+    const raw = ws.deserializeAttachment();
+    if (!raw) return null;
+    return typeof raw === "string" ? JSON.parse(raw) : raw;
+  } catch {
+    return null;
+  }
+}
+
 export class MatchmakerDO {
   constructor(ctx) {
     this.ctx = ctx;
-    this.waiting = new Map(); // bucket -> { ws, peer }
   }
 
   async fetch(request) {
@@ -63,28 +72,54 @@ export class MatchmakerDO {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
 
-    this.ctx.acceptWebSocket(server, [bucket, peer.id]);
+    for (const prevWs of this.ctx.getWebSockets(bucket)) {
+      if (prevWs.readyState !== WebSocket.OPEN) continue;
+      const prevData = safeDeserialize(prevWs);
+      if (!prevData || prevData.bucket !== bucket || !prevData.peer?.id) continue;
+      if (prevData.peer.id === peer.id) {
+        try {
+          prevWs.close(1000, "replaced");
+        } catch {}
+        continue;
+      }
 
-    const prev = this.waiting.get(bucket);
-    if (prev && prev.peer.id !== peer.id && prev.ws.readyState === WebSocket.OPEN) {
-      this.waiting.delete(bucket);
       const roomCode = randomRoomCode();
-      prev.ws.send(JSON.stringify({ type: "paired", roomCode, role: "host", peer }));
-      server.send(JSON.stringify({ type: "paired", roomCode, role: "guest", peer: prev.peer }));
-      prev.ws.close(1000, "paired");
-      server.close(1000, "paired");
-    } else {
-      this.waiting.set(bucket, { ws: server, peer });
-      server.send(JSON.stringify({ type: "queued", bucket }));
+      try {
+        prevWs.send(JSON.stringify({ type: "paired", roomCode, role: "host", peer }));
+      } catch {
+        try {
+          prevWs.close(1011, "stale");
+        } catch {}
+        continue;
+      }
+
+      this.ctx.acceptWebSocket(server, [bucket, peer.id]);
+      server.serializeAttachment({ bucket, peer });
+      server.send(JSON.stringify({ type: "paired", roomCode, role: "guest", peer: prevData.peer }));
+      try {
+        prevWs.close(1000, "paired");
+      } catch {}
+      try {
+        server.close(1000, "paired");
+      } catch {}
+      return new Response(null, { status: 101, webSocket: client });
     }
+
+    this.ctx.acceptWebSocket(server, [bucket, peer.id]);
+    server.serializeAttachment({ bucket, peer });
+    server.send(JSON.stringify({ type: "queued", bucket }));
 
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  webSocketClose(ws) {
-    for (const [bucket, entry] of this.waiting.entries()) {
-      if (entry.ws === ws) this.waiting.delete(bucket);
-    }
+  webSocketMessage() {}
+
+  webSocketClose() {}
+
+  webSocketError(ws) {
+    try {
+      ws.close(1011, "error");
+    } catch {}
   }
 }
 
@@ -96,7 +131,16 @@ export class RoomDO {
   async fetch(request) {
     const url = new URL(request.url);
     const peer = readPeerInfo(url);
-    const active = this.ctx.getWebSockets();
+    for (const existing of this.ctx.getWebSockets()) {
+      if (existing.readyState !== WebSocket.OPEN) continue;
+      const info = safeDeserialize(existing);
+      if (info?.id === peer.id) {
+        try {
+          existing.close(1000, "replaced");
+        } catch {}
+      }
+    }
+    const active = this.ctx.getWebSockets().filter((w) => w.readyState === WebSocket.OPEN);
     if (active.length >= 2) {
       return new Response("Room full", { status: 409, headers: CORS });
     }
@@ -106,10 +150,10 @@ export class RoomDO {
     this.ctx.acceptWebSocket(server, [peer.id]);
     server.serializeAttachment(meta);
 
-    const peers = this.ctx.getWebSockets();
+    const peers = this.ctx.getWebSockets().filter((w) => w.readyState === WebSocket.OPEN);
     if (peers.length === 2) {
-      const p0 = JSON.parse(peers[0].deserializeAttachment() || "{}");
-      const p1 = JSON.parse(peers[1].deserializeAttachment() || "{}");
+      const p0 = safeDeserialize(peers[0]) || {};
+      const p1 = safeDeserialize(peers[1]) || {};
       peers[0].send(JSON.stringify({ type: "matched", role: "host", peer: p1 }));
       peers[1].send(JSON.stringify({ type: "matched", role: "guest", peer: p0 }));
     } else {

@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAtlas } from "../atlas/context";
 import type { Atlas, WordRef } from "../atlas/types";
 import { play } from "../lib/audio";
-import { buildGrammarQuiz } from "../lib/grammar";
+import { buildGrammarQuiz, classifyDailyGrammar, GRAMMAR_CATEGORIES } from "../lib/grammar";
 import { morphFrom } from "../lib/motion";
 import { POS_FILTERS, wordHasPos } from "../lib/pos";
 import { go, openWord, type Route } from "../lib/router";
@@ -193,8 +193,22 @@ export function AtlasPage({
   const topic = route.topic;
   const level = route.level;
   const pos = route.pos;
-  const studyMode: StudyMode = route.mode === "daily" || route.mode === "ielts" ? route.mode : "word";
+  const grammar = route.grammar;
+  const studyMode: StudyMode =
+    route.mode === "ielts" && !grammar
+      ? "ielts"
+      : route.mode === "daily" || grammar
+        ? "daily"
+        : "word";
   const sentences = useSentences(studyMode);
+  const dailyGrammarIndex = useMemo(() => {
+    if (!sentences || studyMode !== "daily") return null;
+    const map = new Map<string, string>();
+    for (const [id, pair] of Object.entries(sentences)) {
+      if (pair?.[0]) map.set(id, classifyDailyGrammar(pair[0]).id);
+    }
+    return map;
+  }, [sentences, studyMode]);
 
   const setView = (v: View) => {
     setViewState(v);
@@ -204,8 +218,9 @@ export function AtlasPage({
         topic: route.topic,
         level: route.level,
         pos: route.pos,
+        grammar: route.grammar,
         q: route.q,
-        mode: route.mode,
+        mode: studyMode === "word" ? undefined : studyMode,
         view: v === "grid" ? undefined : v,
       },
       null,
@@ -248,10 +263,15 @@ export function AtlasPage({
     }
   };
 
-  // Auto re-shuffle once whenever topic, POS, or difficulty level changes
-  const [prevFilter, setPrevFilter] = useState({ topic, level, pos });
-  if (prevFilter.topic !== topic || prevFilter.level !== level || prevFilter.pos !== pos) {
-    setPrevFilter({ topic, level, pos });
+  // Auto re-shuffle once whenever topic, POS, grammar, or difficulty level changes
+  const [prevFilter, setPrevFilter] = useState({ topic, level, pos, grammar });
+  if (
+    prevFilter.topic !== topic ||
+    prevFilter.level !== level ||
+    prevFilter.pos !== pos ||
+    prevFilter.grammar !== grammar
+  ) {
+    setPrevFilter({ topic, level, pos, grammar });
     setShuffleSeed(Math.floor(Math.random() * 2 ** 31));
   }
 
@@ -279,6 +299,10 @@ export function AtlasPage({
       if (ti >= 0 && w.topic !== ti) return false;
       if (selectedLevels.length > 0 && !selectedLevels.includes(atlas.cefr[w.cefr])) return false;
       if (pos && !wordHasPos(w, pos)) return false;
+      if (grammar) {
+        if (!dailyGrammarIndex) return false;
+        if (dailyGrammarIndex.get(w.id) !== grammar) return false;
+      }
       const c = cards[w.id];
       if (status === "new") return !c;
       if (status === "learning") return !!c && !isMastered(c);
@@ -300,7 +324,7 @@ export function AtlasPage({
 
     const ordered = isShuffled && !q.trim() ? shuffle(visibleItems, shuffleSeed) : visibleItems;
     return { list: ordered, completedCount: completed, dueCount: due };
-  }, [atlas, q, topic, selectedLevels, pos, status, cards, atlasMemory, bookmarks, keepAliveIds, dueOnly, hideCompleted, now, isShuffled, shuffleSeed]);
+  }, [atlas, q, topic, selectedLevels, pos, grammar, dailyGrammarIndex, status, cards, atlasMemory, bookmarks, keepAliveIds, dueOnly, hideCompleted, now, isShuffled, shuffleSeed]);
 
   const keepCardOpen = (id: string) => {
     setKeepAliveIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
@@ -335,7 +359,7 @@ export function AtlasPage({
   };
 
   const setFilter = (patch: Partial<Extract<Route, { page: "atlas" }>>) =>
-    go({ page: "atlas", topic, level, pos, q: route.q, view: route.view, mode: route.mode, ...patch }, null, true);
+    go({ page: "atlas", topic, level, pos, grammar, q: route.q, view: route.view, mode: studyMode === "word" ? undefined : studyMode, ...patch }, null, true);
 
   return (
     <div className={`page atlas ${view === "galaxy" ? "is-galaxy" : ""}`}>
@@ -345,8 +369,8 @@ export function AtlasPage({
             {studyMode === "daily"
               ? `Câu Hàng ngày · ${atlas.count.toLocaleString()} câu có âm thanh bản xứ`
               : studyMode === "ielts"
-              ? `Ngữ cảnh IELTS · ${atlas.count.toLocaleString()} câu học thuật nâng cao`
-              : `Từ điển · ${atlas.count.toLocaleString()} từ`}
+                ? `Ngữ cảnh IELTS · ${atlas.count.toLocaleString()} câu học thuật nâng cao`
+                : `Từ điển · ${atlas.count.toLocaleString()} từ`}
           </p>
           <h1 className="display">
             {studyMode === "daily" ? (
@@ -373,8 +397,8 @@ export function AtlasPage({
             {studyMode === "daily"
               ? "Ngữ cảnh đời sống thường nhật sinh động · 100% âm thanh chuẩn bản xứ · Luyện phản xạ câu qua tranh"
               : studyMode === "ielts"
-              ? "Vận dụng câu học thuật chuẩn IELTS · Rèn luyện lập luận và ngữ cảnh nâng cao · Luyện phản xạ qua tranh"
-              : `${atlas.examples.toLocaleString()} câu ví dụ nguyên bản · Phát âm Anh/Mỹ · Phân loại theo độ khó và ${atlas.topics.length} chủ đề IELTS`}
+                ? "Vận dụng câu học thuật chuẩn IELTS · Rèn luyện lập luận và ngữ cảnh nâng cao · Luyện phản xạ qua tranh"
+                : `${atlas.examples.toLocaleString()} câu ví dụ nguyên bản · Phát âm Anh/Mỹ · Phân loại theo độ khó và ${atlas.topics.length} chủ đề IELTS`}
           </p>
         </div>
         <label className="search">
@@ -398,12 +422,12 @@ export function AtlasPage({
         </label>
       </header>
 
-      
+
       <div className="study-mode-tabs" role="tablist" aria-label="Chế độ học">
         <button
           type="button"
           className={`study-mode-tab ${studyMode === "word" ? "is-active" : ""}`}
-          onClick={() => setFilter({ mode: undefined })}
+          onClick={() => setFilter({ mode: undefined, grammar: undefined })}
           role="tab"
           aria-selected={studyMode === "word"}
         >
@@ -423,7 +447,7 @@ export function AtlasPage({
         <button
           type="button"
           className={`study-mode-tab ${studyMode === "ielts" ? "is-active" : ""}`}
-          onClick={() => setFilter({ mode: "ielts" })}
+          onClick={() => setFilter({ mode: "ielts", grammar: undefined })}
           role="tab"
           aria-selected={studyMode === "ielts"}
         >
@@ -489,6 +513,29 @@ export function AtlasPage({
                 </button>
               ))}
             </div>
+            <div className="chips chips-scroll" role="group" aria-label="Ngữ pháp">
+              <button
+                className={`chip-btn ${!grammar ? "is-on" : ""}`}
+                onClick={() => setFilter({ grammar: undefined })}
+              >
+                Tất cả ngữ pháp
+              </button>
+              {GRAMMAR_CATEGORIES.map((c) => (
+                <button
+                  key={c.id}
+                  className={`chip-btn ${grammar === c.id ? "is-on" : ""}`}
+                  onClick={() =>
+                    setFilter({
+                      mode: "daily",
+                      grammar: grammar === c.id ? undefined : c.id,
+                    })
+                  }
+                  title={c.hint}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
           </>
         )}
         <div className="filters-row">
@@ -512,7 +559,9 @@ export function AtlasPage({
           <span className="result-count">
             {view === "galaxy"
               ? "Tìm kiếm một từ, Bản đồ sao sẽ đưa bạn tới đó"
-              : `${list.length.toLocaleString()} kết quả`}
+              : grammar && !dailyGrammarIndex
+                ? "Đang lọc ngữ pháp..."
+                : `${list.length.toLocaleString()} kết quả`}
           </span>
           {view !== "galaxy" && (completedCount > 0 || dueCount > 0) && (
             <div className="atlas-mem-controls">

@@ -33,7 +33,10 @@ import {
   buildRoomCode,
   connectArena,
   createArenaIdentity,
+  DEFAULT_ARENA_RELAY_URL,
   loadOrCreateArenaIdentity,
+  normalizeRelayWsUrl,
+  parseArenaInviteFromHash,
   pickArenaDeck,
   readRelayUrl,
   saveArenaIdentity,
@@ -100,15 +103,20 @@ export function Arena() {
   const accent = useStore((s) => s.settings.accent);
 
   const [me, setMe] = useState<ArenaIdentity>(() => loadOrCreateArenaIdentity());
-  const [transport, setTransport] = useState<ArenaTransportKind>("local");
   const [relayUrl, setRelayUrlState] = useState(() => readRelayUrl());
+  const [transport, setTransport] = useState<ArenaTransportKind>(() => (readRelayUrl() ? "edge" : "p2p"));
   const [mode, setMode] = useState<ArenaMode>("word");
   const [topic, setTopic] = useState<string>("all");
-  const [matchKind, setMatchKind] = useState<"random" | "room">("random");
-  const [roomCode, setRoomCode] = useState(() => buildRoomCode());
+  const [matchKind, setMatchKind] = useState<"random" | "room">(() =>
+    parseArenaInviteFromHash(window.location.hash) ? "room" : "random",
+  );
+  const [roomCode, setRoomCode] = useState(
+    () => parseArenaInviteFromHash(window.location.hash)?.roomCode || buildRoomCode(),
+  );
 
   const [phase, setPhase] = useState<ArenaPhase>("setup");
   const [statusNote, setStatusNote] = useState<string>("");
+  const [errorBanner, setErrorBanner] = useState<{ message: string; fromP2p: boolean } | null>(null);
   const [peer, setPeer] = useState<ArenaIdentity | null>(null);
   const [peerLeft, setPeerLeft] = useState(false);
 
@@ -122,12 +130,25 @@ export function Arena() {
   const [peerDone, setPeerDone] = useState(0);
   const [peerElapsed, setPeerElapsed] = useState<number | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const connRef = useRef<ArenaConnection | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const phaseRef = useRef<ArenaPhase>(phase);
+  phaseRef.current = phase;
 
   useMountEffect(() => {
+    const onHashChange = () => {
+      const invite = parseArenaInviteFromHash(window.location.hash);
+      if (invite && phaseRef.current === "setup") {
+        setMatchKind("room");
+        setRoomCode(invite.roomCode);
+        setTransport(readRelayUrl() ? "edge" : "p2p");
+      }
+    };
+    window.addEventListener("hashchange", onHashChange);
     return () => {
+      window.removeEventListener("hashchange", onHashChange);
       connRef.current?.close();
       connRef.current = null;
     };
@@ -154,12 +175,17 @@ export function Arena() {
     setPeer(null);
     setPeerLeft(false);
     setStatusNote("");
+    setErrorBanner(null);
   };
 
-  const startSearch = async () => {
+  const startSearch = async (overrideTransport?: ArenaTransportKind) => {
+    const activeTransport = overrideTransport ?? transport;
+    if (overrideTransport) setTransport(overrideTransport);
     connRef.current?.close();
+    connRef.current = null;
     setPeer(null);
     setPeerLeft(false);
+    setErrorBanner(null);
     setDeck([]);
     setCardIdx(0);
     setTypedValue("");
@@ -190,7 +216,7 @@ export function Arena() {
 
     const newRoundId = `${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4)}`;
     connRef.current = connectArena({
-      transport,
+      transport: activeTransport,
       me,
       topic,
       mode,
@@ -198,11 +224,12 @@ export function Arena() {
       relayUrl,
       onEvent(pkt) {
         if (pkt.type === "error") {
-          toast(pkt.message, "warn");
-          setStatusNote(pkt.message);
-          setPhase("setup");
           connRef.current?.close();
           connRef.current = null;
+          toast(pkt.message, "warn");
+          setStatusNote(pkt.message);
+          setErrorBanner({ message: pkt.message, fromP2p: activeTransport === "p2p" });
+          setPhase("setup");
           return;
         }
         if (pkt.type === "matched") {
@@ -243,17 +270,14 @@ export function Arena() {
           return;
         }
         if (pkt.type === "peer_left") {
+          connRef.current?.close();
+          connRef.current = null;
           setPeerLeft(true);
           toast("Đối thủ đã rời trận", "warn");
-          setPhase((cur) => {
-            if (cur === "waiting") {
-              connRef.current?.close();
-              connRef.current = null;
-              setStatusNote("Đối thủ đã rời trước khi trận đấu bắt đầu.");
-              return "setup";
-            }
-            return cur;
-          });
+          if (phaseRef.current === "waiting") {
+            setStatusNote("Đối thủ đã rời trước khi trận đấu bắt đầu.");
+            setPhase("setup");
+          }
         }
       },
     });
@@ -328,68 +352,129 @@ export function Arena() {
 
       {phase === "setup" && (
         <section className="arena-setup">
+          {errorBanner && (
+            <div className="arena-warn-box" role="alert">
+              <p className="arena-hint" style={{ color: "var(--ink)" }}>
+                {errorBanner.message}
+              </p>
+              {errorBanner.fromP2p && (
+                <div className="arena-cta-row" style={{ marginTop: 10 }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      setErrorBanner(null);
+                      if (normalizeRelayWsUrl(relayUrl)) {
+                        void startSearch("edge");
+                      } else {
+                        setTransport("edge");
+                      }
+                    }}
+                  >
+                    <Globe size={16} /> Chuyển sang Edge Relay
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="arena-panel">
             <h2>1. Kênh kết nối</h2>
             <div className="arena-transport-grid" role="group" aria-label="Chọn kênh kết nối đấu trường">
               <button
                 type="button"
-                className={`arena-choice-card ${transport === "local" ? "is-on" : ""}`}
-                onClick={() => setTransport("local")}
-              >
-                <Laptop size={18} />
-                <div>
-                  <strong>Đấu 2 tab cùng máy</strong>
-                  <small>Thử ngay tức thì hoặc đấu hai người trên cùng trình duyệt (BroadcastChannel, không cần máy chủ).</small>
-                </div>
-              </button>
-              <button
-                type="button"
                 className={`arena-choice-card ${transport === "edge" ? "is-on" : ""}`}
-                onClick={() => setTransport("edge")}
+                onClick={() => {
+                  setTransport("edge");
+                  setErrorBanner(null);
+                }}
               >
                 <Globe size={18} />
                 <div>
                   <strong>Cloudflare Edge Relay (WebSocket)</strong>
-                  <small>Ghép cặp ngẫu nhiên & phòng riêng qua mạng bằng Cloudflare Worker đính kèm (<code>arena-worker</code>).</small>
+                  <small>Ghép cặp ngẫu nhiên &amp; phòng riêng ổn định qua mọi mạng Wi-Fi, 4G/5G.</small>
                 </div>
               </button>
               <button
                 type="button"
                 className={`arena-choice-card ${transport === "p2p" ? "is-on" : ""}`}
-                onClick={() => setTransport("p2p")}
+                onClick={() => {
+                  setTransport("p2p");
+                  setErrorBanner(null);
+                }}
               >
                 <Wifi size={18} />
                 <div>
                   <strong>P2P Trực tiếp (Trystero Nostr)</strong>
-                  <small>Không cần máy chủ riêng — ghép cặp ngẫu nhiên &amp; phòng riêng qua WebRTC + Nostr public relays.</small>
+                  <small>Kết nối ngang hàng WebRTC qua {ARENA_P2P_RELAY_COUNT} Nostr relay, không cần máy chủ riêng.</small>
+                </div>
+              </button>
+              <button
+                type="button"
+                className={`arena-choice-card ${transport === "local" ? "is-on" : ""}`}
+                onClick={() => {
+                  setTransport("local");
+                  setErrorBanner(null);
+                }}
+              >
+                <Laptop size={18} />
+                <div>
+                  <strong>Đấu 2 tab cùng máy</strong>
+                  <small>Thử ngay tức thì hoặc đấu hai người trên cùng trình duyệt (BroadcastChannel, không cần mạng).</small>
                 </div>
               </button>
             </div>
 
             {transport === "edge" && (
-              <div className="arena-relay-box">
-                <label className="arena-field">
-                  <span>Địa chỉ Worker Relay (<code>wss://...</code> hoặc <code>https://...</code>)</span>
-                  <input
-                    value={relayUrl}
-                    onChange={(e) => {
-                      setRelayUrlState(e.target.value);
-                      saveRelayUrl(e.target.value);
-                    }}
-                    placeholder="https://word-atlas-arena-relay.ten-cua-ban.workers.dev"
-                    spellCheck={false}
-                    autoComplete="off"
-                  />
-                </label>
+              <>
                 <p className="arena-hint">
-                  Triển khai 1 lệnh từ thư mục <code>arena-worker</code>: <code>npx wrangler deploy</code> (gói Free Cloudflare Workers).
+                  {normalizeRelayWsUrl(relayUrl)
+                    ? "Sẵn sàng ghép cặp trực tuyến qua Edge Relay — bấm Tìm đối thủ để chơi ngay."
+                    : "Chưa có Edge Relay mặc định — bạn có thể chọn P2P Trực tiếp hoặc nhập địa chỉ máy chủ riêng bên dưới."}
                 </p>
-              </div>
+                <details>
+                  <summary className="arena-hint" style={{ cursor: "pointer" }}>
+                    Máy chủ riêng (nâng cao)
+                  </summary>
+                  <div className="arena-relay-box" style={{ marginTop: 10 }}>
+                    <label className="arena-field" htmlFor="arena-relay-url">
+                      <span>Địa chỉ Edge Relay tùy chỉnh (<code>wss://...</code> hoặc <code>https://...</code>)</span>
+                      <input
+                        id="arena-relay-url"
+                        aria-label="Địa chỉ Edge Relay tùy chỉnh"
+                        value={relayUrl}
+                        onChange={(e) => {
+                          setRelayUrlState(e.target.value);
+                          saveRelayUrl(e.target.value);
+                        }}
+                        placeholder="https://..."
+                        spellCheck={false}
+                        autoComplete="off"
+                      />
+                    </label>
+                    {DEFAULT_ARENA_RELAY_URL && relayUrl.trim() !== DEFAULT_ARENA_RELAY_URL && (
+                      <button
+                        type="button"
+                        className="chip-btn"
+                        onClick={() => {
+                          setRelayUrlState(DEFAULT_ARENA_RELAY_URL);
+                          saveRelayUrl("");
+                        }}
+                      >
+                        <RefreshCw size={14} /> Khôi phục mặc định
+                      </button>
+                    )}
+                    <p className="arena-hint">
+                      Dành cho người muốn tự vận hành máy chủ Cloudflare Workers riêng từ mã nguồn <code>arena-worker</code>.
+                    </p>
+                  </div>
+                </details>
+              </>
             )}
 
             {transport === "p2p" && (
               <p className="arena-hint">
-                Kết nối trực tiếp qua WebRTC và các Nostr public relays ({ARENA_P2P_RELAY_COUNT} relay dự phòng, không cần deploy Worker). Nếu mạng chặn WebRTC P2P, bạn có thể chuyển sang Cloudflare Edge Relay.
+                Kết nối trực tiếp qua WebRTC và {ARENA_P2P_RELAY_COUNT} Nostr relay đã kiểm tra. Nếu hai mạng chặn WebRTC/NAT, bạn có thể chuyển sang Cloudflare Edge Relay.
               </p>
             )}
           </div>
@@ -434,9 +519,11 @@ export function Arena() {
 
             {matchKind === "room" && (
               <div className="arena-room-row">
-                <label className="arena-field">
+                <label className="arena-field" htmlFor="arena-room-code">
                   <span>Mã phòng (cùng nhập 1 mã để gặp nhau)</span>
                   <input
+                    id="arena-room-code"
+                    aria-label="Mã phòng"
                     value={roomCode}
                     onChange={(e) => setRoomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 8))}
                     placeholder="VD: AR29K"
@@ -492,20 +579,34 @@ export function Arena() {
             <b>{topic === "all" ? "Tất cả chủ đề" : atlas.topics.find(([k]) => k === topic)?.[1] ?? topic}</b>
           </p>
           {matchKind === "room" && (
-            <div className="arena-code-share">
-              <span>Mã phòng: <b>{roomCode}</b></span>
+            <>
+              <div className="arena-code-share">
+                <span>Mã phòng: <b>{roomCode}</b></span>
+                <button
+                  type="button"
+                  className="chip-btn"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(roomCode);
+                    setCopiedCode(true);
+                    setTimeout(() => setCopiedCode(false), 1500);
+                  }}
+                >
+                  {copiedCode ? <Check size={14} /> : <Copy size={14} />} {copiedCode ? "Đã chép" : "Sao chép mã"}
+                </button>
+              </div>
               <button
                 type="button"
                 className="chip-btn"
                 onClick={() => {
-                  void navigator.clipboard?.writeText(roomCode);
-                  setCopiedCode(true);
-                  setTimeout(() => setCopiedCode(false), 1500);
+                  const base = `${window.location.origin}${window.location.pathname}`;
+                  void navigator.clipboard?.writeText(`${base}#/arena?room=${roomCode}`);
+                  setCopiedLink(true);
+                  setTimeout(() => setCopiedLink(false), 1500);
                 }}
               >
-                {copiedCode ? <Check size={14} /> : <Copy size={14} />} {copiedCode ? "Đã chép" : "Sao chép mã"}
+                {copiedLink ? <Check size={14} /> : <Copy size={14} />} {copiedLink ? "Đã chép link" : "Sao chép link mời"}
               </button>
-            </div>
+            </>
           )}
           {transport === "local" && (
             <p className="arena-hint">
@@ -514,15 +615,26 @@ export function Arena() {
           )}
           {transport === "p2p" && (
             <p className="arena-hint">
-              Đang bắt tay qua Nostr public relays &amp; WebRTC
+              Đang bắt tay qua {ARENA_P2P_RELAY_COUNT} Nostr relay &amp; WebRTC
               {matchKind === "room"
-                ? " — chia sẻ mã phòng để bạn vào cùng lúc."
+                ? " — chia sẻ mã hoặc link mời để bạn vào cùng lúc."
                 : " — có thể mất vài giây để kết nối trực tiếp."}
             </p>
           )}
-          <button type="button" className="chip-btn" onClick={stopConnection}>
-            <X size={14} /> Hủy tìm
-          </button>
+          <div className="arena-cta-row" style={{ justifyContent: "center" }}>
+            {transport === "p2p" && normalizeRelayWsUrl(relayUrl) && (
+              <button
+                type="button"
+                className="chip-btn"
+                onClick={() => void startSearch("edge")}
+              >
+                <Globe size={14} /> Chuyển sang Edge Relay
+              </button>
+            )}
+            <button type="button" className="chip-btn" onClick={stopConnection}>
+              <X size={14} /> Hủy tìm
+            </button>
+          </div>
         </section>
       )}
 
@@ -585,6 +697,8 @@ export function Arena() {
               </div>
 
               <input
+                id="arena-answer-input"
+                aria-label="Gõ đáp án nghe được"
                 ref={inputRef}
                 className="arena-input"
                 value={typedValue}
@@ -595,7 +709,6 @@ export function Arena() {
                 autoCorrect="off"
                 autoComplete="off"
                 spellCheck={false}
-                aria-label="Gõ đáp án nghe được"
               />
             </div>
           )}

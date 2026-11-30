@@ -163,7 +163,7 @@ async function typingChecks(page, pageErrors, { target, forbiddenHint, expectGra
   check(`${label}: the tick is not clipped`, await page.locator(".tile-typing-done, .row-typing-done").first().isVisible());
   if (expectGrammar) {
     const grammarBtns = await page.locator(".tile-grammar-btn").count();
-    check(`${label}: shows 3 daily grammar choices`, grammarBtns === 3, `count=${grammarBtns}`);
+    check(`${label}: shows 6 daily grammar choices`, grammarBtns === 6, `count=${grammarBtns}`);
     if (!isList) {
       const grammarFit = await page.evaluate(() => {
         const card = document.querySelector(".tile");
@@ -263,6 +263,13 @@ try {
   await navPage.locator('[aria-label="Từ loại"] .chip-btn').nth(1).click();
   await navPage.waitForTimeout(200);
   check("POS filter appends pos=v and keeps mode=daily", navPage.url().includes("pos=v") && navPage.url().includes("mode=daily"), navPage.url());
+  await navPage.locator('[aria-label="Từ loại"] .chip-btn').first().click();
+  await navPage.locator('[aria-label="Chủ đề"] .chip-btn').first().click();
+  await navPage.locator('[aria-label="Ngữ pháp"] .chip-btn').nth(1).click();
+  await navPage.waitForTimeout(300);
+  const gUrl = navPage.url();
+  const gCountText = (await navPage.locator(".result-count").first().textContent()) || "";
+  check("Grammar filter selects wh_question in mode=daily with matching daily cards", gUrl.includes("grammar=wh_question") && gUrl.includes("mode=daily") && !gCountText.startsWith("0 "), `${gUrl} | ${gCountText}`);
 
   // Verify X does NOT hide completed card (stays dimmed), grammar is unpenalized, wrong sentence clears & demotes on 4th miss, and draggable 0..7 bar works
   await navPage.goto(`${url}/#/atlas?q=${encodeURIComponent(WORD)}`, { waitUntil: "domcontentloaded", timeout: 60_000 });
@@ -309,6 +316,8 @@ try {
   await navPage.waitForTimeout(200);
   const grammarChoices = await navPage.locator(".tile-grammar-btn").count();
   for (let i = 0; i < grammarChoices; i += 1) {
+    const btnsNow = await navPage.locator(".tile-grammar-btn").count();
+    if (btnsNow <= i) break;
     const cls = (await navPage.locator(".tile-grammar-btn").nth(i).getAttribute("class")) || "";
     if (!cls.includes("is-wrong")) {
       await navPage.locator(".tile-grammar-btn").nth(i).click();
