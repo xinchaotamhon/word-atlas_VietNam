@@ -1,8 +1,9 @@
 import { Headphones, Keyboard, RotateCcw, Type } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { prefetch, useAtlas } from "../atlas/context";
 import type { Entry } from "../atlas/types";
 import { play, stopAudio } from "../lib/audio";
+import { buildGrammarQuiz } from "../lib/grammar";
 import { cue } from "../lib/sound";
 import { hashSeed, shuffle } from "../lib/text";
 import { clean, correctCharacterCount, same, typingDelta, typingMetrics } from "../lib/typing";
@@ -145,8 +146,10 @@ function TypingRound({ mode, entries, onExit, onAgain }: { mode: Mode; entries: 
       setDone(true);
       const m = typingMetrics(nt.correct, nt.typed, nt.accepted, nt.ms);
       store.progress((p) => ({ ...p, typing: [...p.typing, { at: Date.now(), mode, items: entries.length, wpm: m.wpm, accuracy: m.accuracy }].slice(-500) }));
-    } else {
+    } else if (mode === "word") {
       advanceTimer.current = window.setTimeout(() => setI((n) => n + 1), 260);
+    } else {
+      setI((n) => n + 1);
     }
   };
 
@@ -218,16 +221,65 @@ function TypingStep({
   const atlas = useAtlas();
   const settings = useStore((s) => s.settings);
   const [value, setValue] = useState("");
+  const [typedMetrics, setTypedMetrics] = useState<{ accepted: number; ms: number } | null>(null);
+  const [grammarWrong, setGrammarWrong] = useState<string[]>([]);
+  const [grammarSolved, setGrammarSolved] = useState(false);
   const started = useRef<number | null>(null);
   const completed = useRef(false);
+  const submitted = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const target = mode === "word" ? entry.w : entry.ex[0].en;
+  const quiz = useMemo(() => (mode !== "word" ? buildGrammarQuiz(target) : null), [mode, target]);
 
   useMountEffect(() => {
     input.current?.focus();
     if (mode === "dictation") void play(atlas.audio(entry, "ex"), entry.ex[0].en, settings.accent);
     if (mode === "word" && settings.autoplay) void play(atlas.audio(entry, settings.accent), entry.w, settings.accent);
   });
+
+  const pickGrammar = (choiceId: string) => {
+    if (!quiz || grammarSolved) return;
+    if (choiceId === quiz.answer.id) {
+      setGrammarSolved(true);
+      if (settings.sfx) void cue("correct");
+    } else {
+      setGrammarWrong((prev) => (prev.includes(choiceId) ? prev : [...prev, choiceId]));
+    }
+  };
+
+  const finishStep = () => {
+    if (!typedMetrics || !grammarSolved || submitted.current) return;
+    submitted.current = true;
+    onStepComplete(typedMetrics.accepted, typedMetrics.ms);
+  };
+
+  useEffect(() => {
+    if (!typedMetrics || !quiz) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      if (!grammarSolved) {
+        const idx = Number(ev.key) - 1;
+        if (ev.key >= "1" && ev.key <= "6" && idx >= 0 && idx < quiz.choices.length) {
+          ev.preventDefault();
+          const chosen = quiz.choices[idx];
+          if (chosen.id === quiz.answer.id) {
+            setGrammarSolved(true);
+            if (settings.sfx) void cue("correct");
+          } else {
+            setGrammarWrong((prev) => (prev.includes(chosen.id) ? prev : [...prev, chosen.id]));
+          }
+        }
+      } else if (ev.key === "Enter" && !(ev.target instanceof HTMLButtonElement)) {
+        ev.preventDefault();
+        if (!submitted.current) {
+          submitted.current = true;
+          onStepComplete(typedMetrics.accepted, typedMetrics.ms);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [typedMetrics, quiz, grammarSolved, settings.sfx, onStepComplete]);
 
   const onChange = (next: string) => {
     if (completed.current) return;
@@ -238,7 +290,14 @@ function TypingStep({
     if (clean(next).length >= clean(target).length && same(next.trimEnd(), target)) {
       completed.current = true;
       const ms = started.current ? performance.now() - started.current : 0;
-      onStepComplete(correctCharacterCount(next, target), ms);
+      const accepted = correctCharacterCount(next, target);
+      if (quiz) {
+        if (settings.sfx) void cue("correct");
+        void play(atlas.audio(entry, "ex"), entry.ex[0].en, settings.accent);
+        setTypedMetrics({ accepted, ms });
+      } else {
+        onStepComplete(accepted, ms);
+      }
     }
   };
 
@@ -277,20 +336,69 @@ function TypingStep({
           );
         })}
       </p>
-      <input
-        ref={input}
-        className="typing-input"
-        value={value}
-        onChange={(ev) => onChange(ev.target.value)}
-        autoFocus
-        autoCapitalize="off"
-        autoCorrect="off"
-        autoComplete="off"
-        spellCheck={false}
-        aria-label="Nhập từ tại đây"
-      />
+      {!typedMetrics && (
+        <input
+          ref={input}
+          className="typing-input"
+          value={value}
+          onChange={(ev) => onChange(ev.target.value)}
+          autoFocus
+          autoCapitalize="off"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          aria-label="Nhập từ tại đây"
+        />
+      )}
+      {typedMetrics && quiz && (
+        <div className="practice-grammar" onClick={(e) => e.stopPropagation()}>
+          {grammarSolved ? (
+            <div className="practice-grammar-done">
+              <div className="practice-grammar-ok">✓ {quiz.answer.label}</div>
+              <p className="practice-grammar-hint">{quiz.answer.hint}</p>
+              <div className="practice-grammar-actions">
+                <button type="button" className="btn btn-primary" onClick={finishStep} autoFocus>
+                  {index + 1 >= total ? "Xem kết quả" : "Câu tiếp theo"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="practice-grammar-head">
+                <span className="practice-grammar-title">Chọn ngữ pháp đúng của câu vừa gõ</span>
+                <span className="practice-grammar-sub">Phím 1–6 · chọn đúng để qua câu</span>
+              </div>
+              <div className="practice-grammar-grid">
+                {quiz.choices.map((c, idx) => {
+                  const wrong = grammarWrong.includes(c.id);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      disabled={wrong}
+                      className={`practice-grammar-btn ${wrong ? "is-wrong" : ""}`}
+                      onClick={() => pickGrammar(c.id)}
+                    >
+                      <span className="practice-grammar-key">{idx + 1}</span>
+                      <span>{c.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      )}
       <p className="muted typing-help">
-        {mode === "dictation" ? "Nếu nghe chưa rõ có thể nhấn「Nghe lại」." : "Bắt đầu gõ trực tiếp, khi đúng hết sẽ tự chuyển sang câu tiếp theo."} Câu {index + 1}/{total}
+        {typedMetrics
+          ? grammarSolved
+            ? "Nhấn Enter hoặc nút phía trên để tiếp tục."
+            : "Chọn 1 trong 6 kiểu ngữ pháp để hoàn thành câu ôn."
+          : mode === "dictation"
+            ? "Nếu nghe chưa rõ có thể nhấn「Nghe lại」."
+            : mode === "word"
+              ? "Bắt đầu gõ trực tiếp, khi đúng hết sẽ tự chuyển sang từ tiếp theo."
+              : "Bắt đầu gõ trực tiếp; gõ xong sẽ chọn ngữ pháp rồi qua câu."} Câu {index + 1}/{total}
       </p>
     </section>
   );

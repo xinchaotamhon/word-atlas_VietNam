@@ -307,17 +307,18 @@ try {
   const dimmedAfterClose = await navPage.locator(".tile.is-mem-done").count();
   check("Clicking X keeps completed card visible in dimmed state", countAfterClose >= 1 && dimmedAfterClose >= 1, `tiles=${countAfterClose}, dimmed=${dimmedAfterClose}`);
 
-  // Optional grammar on Câu Hàng ngày: picking wrong option does NOT penalize card misses
+  // Optional grammar on Câu Hàng ngày: picking wrong option does NOT penalize card misses,
+  // while reviewing an already-learned card REQUIRES picking the right grammar before advancing stage
   await navPage.goto(`${url}/#/atlas?mode=daily&q=${encodeURIComponent(SENTENCE_WORD)}`, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 30_000 });
   await navPage.locator('[aria-label^="Luyện gõ"]').first().click();
   await navPage.waitForSelector("input.tile-typing-input", { timeout: 10_000 });
   await navPage.locator("input.tile-typing-input").first().fill(SENTENCE);
   await navPage.waitForTimeout(200);
+  const skipFirstCount = await navPage.locator(".tile-grammar-box .tile-mem-close", { hasText: "Bỏ qua" }).count();
   const grammarChoices = await navPage.locator(".tile-grammar-btn").count();
   for (let i = 0; i < grammarChoices; i += 1) {
-    const btnsNow = await navPage.locator(".tile-grammar-btn").count();
-    if (btnsNow <= i) break;
+    if (await navPage.locator(".tile-grammar-ok").count()) break;
     const cls = (await navPage.locator(".tile-grammar-btn").nth(i).getAttribute("class")) || "";
     if (!cls.includes("is-wrong")) {
       await navPage.locator(".tile-grammar-btn").nth(i).click();
@@ -326,7 +327,71 @@ try {
   }
   const grammarBanner = await navPage.locator(".tile-grammar-box").first().textContent();
   const freqLabelDaily = await navPage.locator(".tile .card-freq-label").first().textContent();
-  check("Daily grammar choices never record Sai misses on card memory", !grammarBanner?.includes("Sai ") && !freqLabelDaily?.includes("Sai "), `${grammarBanner} | ${freqLabelDaily}`);
+  check("Daily grammar choices never record Sai misses on card memory", skipFirstCount === 1 && !grammarBanner?.includes("Sai ") && !freqLabelDaily?.includes("Sai "), `${grammarBanner} | ${freqLabelDaily}`);
+
+  // Close and immediately review the completed daily card again -> Bỏ qua hidden and stage gated until grammar passes
+  await navPage.locator(".tile-grammar-box .tile-mem-close").first().click();
+  await navPage.waitForTimeout(150);
+  await navPage.locator('[aria-label^="Luyện gõ"]').first().click();
+  await navPage.waitForSelector("input.tile-typing-input", { timeout: 10_000 });
+  await navPage.locator("input.tile-typing-input").first().fill(SENTENCE);
+  await navPage.waitForSelector(".tile-grammar-btn", { timeout: 10_000 });
+  const skipReviewCount = await navPage.locator(".tile-grammar-box .tile-mem-close", { hasText: "Bỏ qua" }).count();
+  const reviewGrammarLabel = (await navPage.locator(".tile-grammar-label").first().textContent()) || "";
+  const stageBeforeReviewGrammar = (await navPage.locator(".tile .card-freq-label").first().textContent()) || "";
+  for (let i = 0; i < 6; i += 1) {
+    if (await navPage.locator(".tile-grammar-ok").count()) break;
+    const btn = navPage.locator(".tile-grammar-btn:not(.is-wrong)").first();
+    if (!(await btn.count())) break;
+    await btn.click();
+    await navPage.waitForTimeout(80);
+  }
+  await navPage.waitForSelector(".tile-grammar-ok", { timeout: 5_000 });
+  const stageAfterReviewGrammar = (await navPage.locator(".tile .card-freq-label").first().textContent()) || "";
+  check(
+    "Reviewing daily card requires grammar selection before advancing stage",
+    skipReviewCount === 0 &&
+      reviewGrammarLabel.includes("Ôn ngữ pháp") &&
+      stageBeforeReviewGrammar.includes("6 giờ") &&
+      stageAfterReviewGrammar.includes("1 ngày") &&
+      !stageAfterReviewGrammar.includes("Sai "),
+    `skip=${skipReviewCount}, label=${reviewGrammarLabel}, before=${stageBeforeReviewGrammar}, after=${stageAfterReviewGrammar}`,
+  );
+
+  // Practice sentence review also requires 6-choice grammar before moving to the next sentence
+  await navPage.goto(`${url}/#/practice`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector(".mode-card", { timeout: 30_000 });
+  await navPage.locator(".mode-card", { hasText: "Câu ví dụ" }).click();
+  await navPage.locator(".segmented-wide button", { hasText: "Lộ trình học" }).click();
+  await navPage.locator(".practice button.btn-primary").first().click();
+  await navPage.waitForSelector(".typing-text", { timeout: 15_000 });
+  const practiceTarget = ((await navPage.locator(".typing-text").first().textContent()) || "").trim();
+  await navPage.locator("input.typing-input").first().fill(practiceTarget);
+  await navPage.waitForSelector(".practice-grammar-btn", { timeout: 10_000 });
+  const practiceBtnCount = await navPage.locator(".practice-grammar-btn").count();
+  const practiceInputLocked = (await navPage.locator("input.typing-input").count()) === 0;
+  const helpBeforeGrammar = (await navPage.locator(".typing-help").first().textContent()) || "";
+  for (let i = 0; i < 6; i += 1) {
+    if (await navPage.locator(".practice-grammar-ok").count()) break;
+    const btn = navPage.locator(".practice-grammar-btn:not(.is-wrong)").first();
+    if (!(await btn.count())) break;
+    await btn.click();
+    await navPage.waitForTimeout(80);
+  }
+  await navPage.waitForSelector(".practice-grammar-ok", { timeout: 5_000 });
+  const helpBeforeNextClick = (await navPage.locator(".typing-help").first().textContent()) || "";
+  await navPage.locator(".practice-grammar-actions .btn-primary").click();
+  await navPage.waitForTimeout(150);
+  const helpAfterNextClick = (await navPage.locator(".typing-help").first().textContent()) || "";
+  check(
+    "Practice sentence review gates advance behind 6 grammar choices",
+    practiceBtnCount === 6 &&
+      practiceInputLocked &&
+      helpBeforeGrammar.includes("1/10") &&
+      helpBeforeNextClick.includes("1/10") &&
+      helpAfterNextClick.includes("2/10"),
+    `btns=${practiceBtnCount}, locked=${practiceInputLocked}, h1=${helpBeforeNextClick}, h2=${helpAfterNextClick}`,
+  );
 
   await navPage.goto(`${url}/#/arena`, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await navPage.waitForSelector(".arena-page", { timeout: 30_000 });

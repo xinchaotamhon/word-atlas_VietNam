@@ -7,6 +7,7 @@ import {
   isCardHidden,
   missCardMemory,
   passCardMemory,
+  requiresGrammarOnReview,
   setCardStage,
   stageIntervalMs,
   tuneCardMemory,
@@ -90,4 +91,17 @@ test("first successful pass after a miss still starts at stage 0 (6h) instead of
   assert.equal(firstPass.stage, 0);
   assert.equal(firstPass.reps, 1);
   assert.equal(firstPass.due, t0 + 5000 + CARD_STAGE_MS[0]);
+});
+
+test("requiresGrammarOnReview enforces grammar selection whenever reviewing a completed daily card again", () => {
+  const t0 = 1_700_000_000_000;
+  assert.equal(requiresGrammarOnReview("daily", undefined), false);
+  const missedOnly = missCardMemory(undefined, t0).memory;
+  assert.equal(requiresGrammarOnReview("daily", missedOnly), false);
+  const learned = passCardMemory(undefined, t0);
+  assert.equal(requiresGrammarOnReview("daily", learned), true);
+  const staged = setCardStage(undefined, 3, t0);
+  assert.equal(requiresGrammarOnReview("daily", staged), true);
+  assert.equal(requiresGrammarOnReview("word", learned), false);
+  assert.equal(requiresGrammarOnReview("ielts", learned), false);
 });

@@ -176,6 +176,14 @@ export function tuneCardMemory(
   };
 }
 
+/** Whether completing a card again in Atlas requires choosing the right grammar option to finish review. */
+export function requiresGrammarOnReview(
+  studyMode: string,
+  mem: CardMemory | undefined,
+): boolean {
+  return studyMode === "daily" && (mem?.reps ?? 0) > 0;
+}
+
 /** Whether a card is currently hidden because its review time has not arrived yet. */
 export function isCardHidden(mem: CardMemory | undefined, now: number): boolean {
   return !!mem && mem.due > now;

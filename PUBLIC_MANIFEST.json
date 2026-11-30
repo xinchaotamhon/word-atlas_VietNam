@@ -1,6 +1,6 @@
 {
 "files": 37769,
-"bytes": 786937879,
+"bytes": 786950828,
 "items": [
 {
 "path": ".github/ISSUE_TEMPLATE/bug-report.md",
@@ -188499,8 +188499,8 @@
 },
 {
 "path": "scripts/ui-check.mjs",
-"bytes": 19789,
-"sha256": "6e6ec206158f820afa83499abf3a046cdcb34f95719debf388ff275c0bcf9330"
+"bytes": 23976,
+"sha256": "1120185b750f368847613fe552ccbe22b4d256e6c554ed0ed0db934a413bc008"
 },
 {
 "path": "SECURITY.md",
@@ -188689,8 +188689,8 @@
 },
 {
 "path": "src/pages/Atlas.tsx",
-"bytes": 81626,
-"sha256": "400af4c39cb07ebff116e51875f1164a70a09851ca39f7de1cd28b1541916f4e"
+"bytes": 82661,
+"sha256": "9588571f891a5c2dc110d57cb4c48ac41cf2d0eb95ed6861b10683028bfd5bc0"
 },
 {
 "path": "src/pages/Learn.tsx",
@@ -188709,8 +188709,8 @@
 },
 {
 "path": "src/pages/Practice.tsx",
-"bytes": 11740,
-"sha256": "cd83aeb4023b8cfcda4ee64a243279d9182698be9f829bea9975c06140ef0653"
+"bytes": 16242,
+"sha256": "7eb4d308ce0f749ed48e84f565b8a2ef0825f1fe7223218efcbc47ddb201a5bc"
 },
 {
 "path": "src/pages/Today.tsx",
@@ -188719,13 +188719,13 @@
 },
 {
 "path": "src/store/cardMemory.test.ts",
-"bytes": 3207,
-"sha256": "b01589121eec94479e9b76a6f2c5179043446aeffef3abe9ff37851999aa385b"
+"bytes": 3940,
+"sha256": "e5ffd5f6dea6cd1c0dbb54cd961d62a4b96fa8943d50e6432b185a02f6a7b4b8"
 },
 {
 "path": "src/store/cardMemory.ts",
-"bytes": 6012,
-"sha256": "018fbb36f3e9b02f23aa2188e41870cfb2b1ed259ef58c37bc5d8e3d5933cff1"
+"bytes": 6286,
+"sha256": "cd84293ba63b625a57cfab984a75134be14b822fe36b4df98f944773d8e50ed3"
 },
 {
 "path": "src/store/idb.ts",
@@ -188759,8 +188759,8 @@
 },
 {
 "path": "src/styles/app.css",
-"bytes": 133083,
-"sha256": "0972c426801963df940ff0785a4bce45b20d7d653fa6f3193f45be9ddc2b5bb9"
+"bytes": 135301,
+"sha256": "8fafa935f9cf540be8c0b0f0330e484efce63121b0695b5652570d5f5a801058"
 },
 {
 "path": "src/ui/Ambience.tsx",

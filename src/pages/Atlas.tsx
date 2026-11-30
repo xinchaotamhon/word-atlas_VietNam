@@ -20,6 +20,7 @@ import {
   clampStage,
   formatCardStageBadge,
   isCardHidden,
+  requiresGrammarOnReview,
 } from "../store/cardMemory";
 import { isMastered } from "../store/srs";
 import { missAtlasCard, passAtlasCard, setAtlasCardStage, store, useStore } from "../store/store";
@@ -842,6 +843,7 @@ function TypingFollowup({
   grammarSolved,
   grammarWrong,
   grammarSkipped,
+  requireGrammar,
   onPickGrammar,
   onSkipGrammar,
   onCloseCard,
@@ -853,6 +855,7 @@ function TypingFollowup({
   grammarSolved: boolean;
   grammarWrong: string[];
   grammarSkipped: boolean;
+  requireGrammar: boolean;
   onPickGrammar: (choiceId: string, correctId: string) => void;
   onSkipGrammar: () => void;
   onCloseCard: () => void;
@@ -860,7 +863,7 @@ function TypingFollowup({
   const quiz = useMemo(() => buildGrammarQuiz(target), [target]);
   const stageIdx = clampStage(mem?.stage ?? 0);
 
-  if (studyMode === "daily" && !grammarSkipped) {
+  if (studyMode === "daily" && (requireGrammar || !grammarSkipped)) {
     if (grammarSolved) {
       return (
         <div className="tile-grammar-box" onClick={(e) => e.stopPropagation()}>
@@ -892,24 +895,28 @@ function TypingFollowup({
     return (
       <div className="tile-grammar-box" onClick={(e) => e.stopPropagation()}>
         <div className="tile-mem-mini-row">
-          <div className="tile-grammar-label">Ngữ pháp (tùy chọn):</div>
-          <span
-            role="button"
-            tabIndex={0}
-            className="tile-mem-close"
-            onClick={(e) => {
-              e.stopPropagation();
-              onSkipGrammar();
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
+          <div className="tile-grammar-label">
+            {requireGrammar ? "Ôn ngữ pháp (chọn đúng):" : "Ngữ pháp (tùy chọn):"}
+          </div>
+          {!requireGrammar && (
+            <span
+              role="button"
+              tabIndex={0}
+              className="tile-mem-close"
+              onClick={(e) => {
                 e.stopPropagation();
                 onSkipGrammar();
-              }
-            }}
-          >
-            Bỏ qua
-          </span>
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.stopPropagation();
+                  onSkipGrammar();
+                }
+              }}
+            >
+              Bỏ qua
+            </span>
+          )}
         </div>
         <div className="tile-grammar-choices" role="group" aria-label="Chọn dạng ngữ pháp">
           {quiz.choices.map((c) => {
@@ -972,6 +979,7 @@ function useInlineTyping({
   atlas,
   studyMode,
   sentences,
+  atlasMemory,
   accent,
   onKeepCard,
   onDismissCard,
@@ -982,6 +990,7 @@ function useInlineTyping({
   atlas: Atlas;
   studyMode: StudyMode;
   sentences: Record<string, [string, string]> | null;
+  atlasMemory: Record<string, CardMemory>;
   accent: "uk" | "us";
   onKeepCard: (id: string) => void;
   onDismissCard: (id: string) => void;
@@ -997,6 +1006,7 @@ function useInlineTyping({
   const [grammarSolved, setGrammarSolved] = useState<boolean>(false);
   const [grammarWrong, setGrammarWrong] = useState<string[]>([]);
   const [grammarSkipped, setGrammarSkipped] = useState<boolean>(false);
+  const [awaitingGrammarReview, setAwaitingGrammarReview] = useState<boolean>(false);
   const typingInputRef = useRef<HTMLInputElement>(null);
   const typingPromptRef = useRef<HTMLDivElement>(null);
 
@@ -1008,6 +1018,7 @@ function useInlineTyping({
     setGrammarSolved(false);
     setGrammarWrong([]);
     setGrammarSkipped(false);
+    setAwaitingGrammarReview(false);
   };
 
   const closeTyping = (id: string) => {
@@ -1056,7 +1067,11 @@ function useInlineTyping({
       void cue("correct");
       const audio = getStudyAudio(atlas, studyMode, w, sentences?.[w.id]?.[0] || "", accent);
       void play(audio.url, audio.text, audio.accent);
-      onPassCard(w.id);
+      if (requiresGrammarOnReview(studyMode, atlasMemory[w.id])) {
+        setAwaitingGrammarReview(true);
+      } else {
+        onPassCard(w.id);
+      }
       return;
     }
 
@@ -1086,10 +1101,14 @@ function useInlineTyping({
     }
   };
 
-  const pickGrammar = (choiceId: string, correctId: string) => {
+  const pickGrammar = (choiceId: string, correctId: string, wordId: string) => {
     if (choiceId === correctId) {
       setGrammarSolved(true);
       void cue("correct");
+      if (awaitingGrammarReview) {
+        setAwaitingGrammarReview(false);
+        onPassCard(wordId);
+      }
     } else {
       setGrammarWrong((prev) => (prev.includes(choiceId) ? prev : [...prev, choiceId]));
     }
@@ -1113,6 +1132,7 @@ function useInlineTyping({
     grammarWrong,
     grammarSkipped,
     setGrammarSkipped,
+    awaitingGrammarReview,
     typingInputRef,
     typingPromptRef,
     toggleTyping,
@@ -1192,6 +1212,7 @@ function VirtualGrid({
     grammarWrong,
     grammarSkipped,
     setGrammarSkipped,
+    awaitingGrammarReview,
     typingInputRef,
     typingPromptRef,
     toggleTyping,
@@ -1204,6 +1225,7 @@ function VirtualGrid({
     atlas,
     studyMode,
     sentences,
+    atlasMemory,
     accent,
     onKeepCard,
     onDismissCard,
@@ -1501,7 +1523,8 @@ function VirtualGrid({
                     grammarSolved={grammarSolved}
                     grammarWrong={grammarWrong}
                     grammarSkipped={grammarSkipped}
-                    onPickGrammar={pickGrammar}
+                    requireGrammar={awaitingGrammarReview}
+                    onPickGrammar={(choiceId, correctId) => pickGrammar(choiceId, correctId, w.id)}
                     onSkipGrammar={() => setGrammarSkipped(true)}
                     onCloseCard={() => closeTyping(w.id)}
                   />
@@ -1773,6 +1796,7 @@ function VirtualList({
     grammarWrong,
     grammarSkipped,
     setGrammarSkipped,
+    awaitingGrammarReview,
     typingInputRef,
     typingPromptRef,
     toggleTyping,
@@ -1785,6 +1809,7 @@ function VirtualList({
     atlas,
     studyMode,
     sentences,
+    atlasMemory,
     accent,
     onKeepCard,
     onDismissCard,
@@ -2055,7 +2080,8 @@ function VirtualList({
                         grammarSolved={grammarSolved}
                         grammarWrong={grammarWrong}
                         grammarSkipped={grammarSkipped}
-                        onPickGrammar={pickGrammar}
+                        requireGrammar={awaitingGrammarReview}
+                        onPickGrammar={(choiceId, correctId) => pickGrammar(choiceId, correctId, w.id)}
                         onSkipGrammar={() => setGrammarSkipped(true)}
                         onCloseCard={() => closeTyping(w.id)}
                       />
