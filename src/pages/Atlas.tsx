@@ -318,7 +318,7 @@ export function AtlasPage({
         if (mem.due <= now) due += 1;
         else completed += 1;
       }
-      if (dueOnly) return !!mem && mem.due <= now;
+      if (dueOnly) return keepSet.has(w.id) || (!!mem && mem.due <= now);
       if (hideCompleted && !keepSet.has(w.id) && isCardHidden(mem, now)) return false;
       return true;
     });
@@ -337,7 +337,7 @@ export function AtlasPage({
   };
 
   const handlePassCard = (id: string, customPace?: number) => {
-    if (hideCompleted) keepCardOpen(id);
+    keepCardOpen(id);
     const next = passAtlasCard(id, customPace);
     setNow(Date.now());
     return next;
@@ -564,9 +564,9 @@ export function AtlasPage({
                 ? "Đang lọc ngữ pháp..."
                 : `${list.length.toLocaleString()} kết quả`}
           </span>
-          {view !== "galaxy" && (completedCount > 0 || dueCount > 0) && (
+          {view !== "galaxy" && (completedCount > 0 || dueCount > 0 || dueOnly || hideCompleted) && (
             <div className="atlas-mem-controls">
-              {dueCount > 0 && (
+              {(dueCount > 0 || dueOnly) && (
                 <button
                   type="button"
                   className={`chip-btn ${dueOnly ? "is-on" : ""}`}
@@ -576,7 +576,7 @@ export function AtlasPage({
                   Đến hạn ôn ({dueCount})
                 </button>
               )}
-              {completedCount > 0 && (
+              {(completedCount > 0 || hideCompleted) && (
                 <button
                   type="button"
                   className={`chip-btn ${hideCompleted ? "is-on" : ""}`}
@@ -1630,7 +1630,7 @@ function VirtualGrid({
                 >
                   {showWord
                     ? (sentenceEn ? highlightHeadword(sentenceEn, w.word) : w.word)
-                    : (sentenceEn ? sentenceEn.replace(/[a-zA-Z0-9]/g, "•") : "•••••• ••••• ••••••• •••••• ••••••••")}
+                    : (sentenceEn ? sentenceEn.replace(/[a-zA-Z0-9 ]/g, "•") : "•••••••••••••••••••••••••••••••••••")}
                 </p>
                 <p
                   className={`tile-sentence-zh ${showWord ? (isPeeking ? "is-revealed" : "") : "is-masked"}`}
@@ -2097,7 +2097,7 @@ function VirtualList({
                   >
                     {showWord
                       ? (sentenceEn ? highlightHeadword(sentenceEn, w.word) : w.word)
-                      : (sentenceEn ? sentenceEn.replace(/[a-zA-Z0-9]/g, "•") : "•••••• ••••• ••••••• •••••• ••••••••")}
+                      : (sentenceEn ? sentenceEn.replace(/[a-zA-Z0-9 ]/g, "•") : "•••••••••••••••••••••••••••••••••••")}
                   </span>
                   <span
                     className={`row-zh ${showWord ? (isPeeking ? "is-revealed" : "") : "is-masked"}`}

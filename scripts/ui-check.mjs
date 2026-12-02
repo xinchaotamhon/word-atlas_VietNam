@@ -132,6 +132,7 @@ async function typingChecks(page, pageErrors, { target, forbiddenHint, expectGra
 
   const opened = await promptText(page);
   check(`${label}: opens masked`, maskedOnly(opened, target), JSON.stringify(opened?.slice(0, 24)));
+  check(`${label}: spaces masked as dots cleanly`, !opened?.includes(" "), JSON.stringify(opened?.slice(0, 24)));
   check(`${label}: opens with no target letter`, ![...lettersOf(target)].some((c) => opened?.toLowerCase().includes(c)));
 
   const fitOpen = await overflow(page);
@@ -351,11 +352,61 @@ try {
   check(
     "Reviewing daily card requires grammar selection before advancing stage",
     skipReviewCount === 0 &&
-      reviewGrammarLabel.includes("Ôn ngữ pháp") &&
-      stageBeforeReviewGrammar.includes("6 giờ") &&
-      stageAfterReviewGrammar.includes("1 ngày") &&
-      !stageAfterReviewGrammar.includes("Sai "),
+    reviewGrammarLabel.includes("Ôn ngữ pháp") &&
+    stageBeforeReviewGrammar.includes("6 giờ") &&
+    stageAfterReviewGrammar.includes("1 ngày") &&
+    !stageAfterReviewGrammar.includes("Sai "),
     `skip=${skipReviewCount}, label=${reviewGrammarLabel}, before=${stageBeforeReviewGrammar}, after=${stageAfterReviewGrammar}`,
+  );
+
+  // Reviewing under "Đến hạn ôn" must KEEP the card & grammar explanation visible after picking right grammar until "Đóng"
+  await navPage.waitForTimeout(350);
+  await navPage.evaluate(() => {
+    for (let k = 0; k < localStorage.length; k += 1) {
+      const key = localStorage.key(k);
+      if (key && key.startsWith("word-atlas:v2:")) {
+        const parsed = JSON.parse(localStorage.getItem(key) || "{}");
+        if (parsed.atlasMemory) {
+          for (const id of Object.keys(parsed.atlasMemory)) {
+            parsed.atlasMemory[id].due = Date.now() - 60_000;
+          }
+          localStorage.setItem(key, JSON.stringify(parsed));
+        }
+      }
+    }
+  });
+  await navPage.reload({ waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 30_000 });
+  await navPage.waitForSelector('.chip-btn', { timeout: 15_000 });
+  await navPage.locator(".chip-btn", { hasText: "Đến hạn ôn" }).click();
+  await navPage.waitForSelector('[aria-label^="Luyện gõ"]', { timeout: 10_000 });
+  await navPage.locator('[aria-label^="Luyện gõ"]').first().click();
+  await navPage.waitForSelector("input.tile-typing-input", { timeout: 10_000 });
+  await navPage.locator("input.tile-typing-input").first().fill(SENTENCE);
+  await navPage.waitForSelector(".tile-grammar-btn", { timeout: 10_000 });
+  for (let i = 0; i < 6; i += 1) {
+    if (await navPage.locator(".tile-grammar-ok").count()) break;
+    const btn = navPage.locator(".tile-grammar-btn:not(.is-wrong)").first();
+    if (!(await btn.count())) break;
+    await btn.click();
+    await navPage.waitForTimeout(80);
+  }
+  await navPage.waitForSelector(".tile-grammar-hint", { timeout: 5_000 });
+  const dueStayTiles = await navPage.locator(".tile").count();
+  const dueHintText = ((await navPage.locator(".tile-grammar-hint").first().textContent()) || "").trim();
+  const dueHintVisible = await navPage.locator(".tile-grammar-hint").first().isVisible();
+  await navPage.locator(".tile-grammar-box .tile-mem-close").first().click();
+  await navPage.waitForTimeout(150);
+  const dueTilesAfterClose = await navPage.locator(".tile").count();
+  const dueToggleStillVisible = await navPage.locator(".chip-btn", { hasText: "Đến hạn ôn" }).count();
+  check(
+    "Due-only review keeps card and grammar hint visible until Đóng",
+    dueStayTiles === 1 &&
+      dueHintVisible &&
+      dueHintText.length > 10 &&
+      dueTilesAfterClose === 0 &&
+      dueToggleStillVisible === 1,
+    `stay=${dueStayTiles}, visible=${dueHintVisible}, hint=${dueHintText.slice(0, 30)}, after=${dueTilesAfterClose}, toggle=${dueToggleStillVisible}`,
   );
 
   // Practice sentence review also requires 6-choice grammar before moving to the next sentence
@@ -386,10 +437,10 @@ try {
   check(
     "Practice sentence review gates advance behind 6 grammar choices",
     practiceBtnCount === 6 &&
-      practiceInputLocked &&
-      helpBeforeGrammar.includes("1/10") &&
-      helpBeforeNextClick.includes("1/10") &&
-      helpAfterNextClick.includes("2/10"),
+    practiceInputLocked &&
+    helpBeforeGrammar.includes("1/10") &&
+    helpBeforeNextClick.includes("1/10") &&
+    helpAfterNextClick.includes("2/10"),
     `btns=${practiceBtnCount}, locked=${practiceInputLocked}, h1=${helpBeforeNextClick}, h2=${helpAfterNextClick}`,
   );
 

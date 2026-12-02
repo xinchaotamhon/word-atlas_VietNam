@@ -4,12 +4,12 @@ import { maskedCharacter, promptCells } from "./typing";
 
 const target = "The pirate rows.";
 
-test("an untouched prompt shows length and punctuation but no letters", () => {
+test("an untouched prompt masks letters and spaces into dots while keeping punctuation", () => {
   const cells = promptCells(target, "");
   assert.equal(cells.length, target.length);
   assert.deepEqual(
     cells.map((c) => c.ch).join(""),
-    "··· ······ ····.",
+    "···············.",
   );
   assert.equal(cells[0].cls, "is-caret");
   assert.equal(cells[1].cls, "");
@@ -73,8 +73,8 @@ test("the explicit answer view prints the target with no marking", () => {
   assert.ok(cells.every((c) => c.cls === ""));
 });
 
-test("spaces and punctuation are visible before they are typed, letters are not", () => {
-  assert.equal(maskedCharacter(" "), " ");
+test("punctuation stays visible before typed while spaces, letters, and digits become dots", () => {
+  assert.equal(maskedCharacter(" "), "·");
   assert.equal(maskedCharacter("."), ".");
   assert.equal(maskedCharacter(","), ",");
   assert.equal(maskedCharacter("a"), "·");

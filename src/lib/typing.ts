@@ -52,9 +52,9 @@ export function typingDelta(previous: string, next: string, target: string) {
   return { total: added.length, correct };
 }
 
-/** What an untyped position shows: length and punctuation stay, letters never do. */
+/** What an untyped position shows: punctuation stays, while letters, digits, and spaces become dots. */
 export function maskedCharacter(ch: string) {
-  if (ch === " ") return " ";
+  if (ch === " ") return "·";
   return /[A-Za-z0-9]/.test(ch) ? "·" : ch;
 }
 

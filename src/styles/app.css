@@ -3468,6 +3468,7 @@ code {
   color: var(--ink-4);
   text-align: left;
   word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .typing-text.is-word {
@@ -4225,11 +4226,14 @@ a:hover .mark-needle,
 .amb-pop.is-custom {
   width: min(332px, calc(100vw - 24px));
 }
+
 @media (max-width: 559px) {
+
   .amb-pop,
   .amb-pop.is-custom {
     width: min(304px, calc(100vw - 24px));
   }
+
   .topbar .amb-pop,
   .topbar .amb-pop.is-custom {
     right: -42px;
@@ -5711,6 +5715,7 @@ a:hover .mark-needle,
   line-height: 1.45;
   color: var(--ink-3);
   word-break: break-word;
+  overflow-wrap: anywhere;
   letter-spacing: 0.04em;
   /* The card has a fixed height; the prompt is clipped to it and scrolls itself to the
      character being typed (`followCaret`), instead of pushing the rest of the card away. */
@@ -6647,7 +6652,7 @@ a:hover .mark-needle,
   line-height: 1.25;
   color: var(--ink-2);
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }

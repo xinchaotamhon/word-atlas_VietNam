@@ -1,6 +1,6 @@
 {
 "files": 37769,
-"bytes": 786950828,
+"bytes": 786953775,
 "items": [
 {
 "path": ".github/ISSUE_TEMPLATE/bug-report.md",
@@ -188499,8 +188499,8 @@
 },
 {
 "path": "scripts/ui-check.mjs",
-"bytes": 23976,
-"sha256": "1120185b750f368847613fe552ccbe22b4d256e6c554ed0ed0db934a413bc008"
+"bytes": 26750,
+"sha256": "7886a70669723e361acf96d2fbb6d82a93d4a346fb07d382869b01782a7a97e9"
 },
 {
 "path": "SECURITY.md",
@@ -188639,8 +188639,8 @@
 },
 {
 "path": "src/lib/typing.prompt.test.ts",
-"bytes": 2481,
-"sha256": "080532e626f3aee01b5c46f28a40bc38b6cc56b3f5f63c4b0f7e0fcdaeb1133e"
+"bytes": 2512,
+"sha256": "624d3e14f1ccffdb284f659baaf0972a4d5a021f256d2a7952e12a4171ce33d7"
 },
 {
 "path": "src/lib/typing.test.ts",
@@ -188649,8 +188649,8 @@
 },
 {
 "path": "src/lib/typing.ts",
-"bytes": 4148,
-"sha256": "923dc69d85fc49bcb518b4f116a4a21acb576eee485a9092165accb14c31e134"
+"bytes": 4168,
+"sha256": "14b95a40505fbce7ff06a871b7f13ea3edd78c67dbca92fbc1c0638c3fd0f6e1"
 },
 {
 "path": "src/lib/updater.ts",
@@ -188689,8 +188689,8 @@
 },
 {
 "path": "src/pages/Atlas.tsx",
-"bytes": 82661,
-"sha256": "9588571f891a5c2dc110d57cb4c48ac41cf2d0eb95ed6861b10683028bfd5bc0"
+"bytes": 82737,
+"sha256": "8f4d59d45c476720d11756022562a9ea87e1a5c5a173867cafe3942c6f01ae4c"
 },
 {
 "path": "src/pages/Learn.tsx",
@@ -188709,8 +188709,8 @@
 },
 {
 "path": "src/pages/Practice.tsx",
-"bytes": 16242,
-"sha256": "7eb4d308ce0f749ed48e84f565b8a2ef0825f1fe7223218efcbc47ddb201a5bc"
+"bytes": 16226,
+"sha256": "87fa294e6e39928d8c511829ff66861df78164666380024ae18846cf6ab727bc"
 },
 {
 "path": "src/pages/Today.tsx",
@@ -188759,8 +188759,8 @@
 },
 {
 "path": "src/styles/app.css",
-"bytes": 135301,
-"sha256": "8fafa935f9cf540be8c0b0f0330e484efce63121b0695b5652570d5f5a801058"
+"bytes": 135363,
+"sha256": "23c5869c64296b0b35137bef44163ad72a1b6025ebdefbfb4f52d28825905d3a"
 },
 {
 "path": "src/ui/Ambience.tsx",

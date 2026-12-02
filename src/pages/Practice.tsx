@@ -6,7 +6,7 @@ import { play, stopAudio } from "../lib/audio";
 import { buildGrammarQuiz } from "../lib/grammar";
 import { cue } from "../lib/sound";
 import { hashSeed, shuffle } from "../lib/text";
-import { clean, correctCharacterCount, same, typingDelta, typingMetrics } from "../lib/typing";
+import { clean, correctCharacterCount, maskedCharacter, same, typingDelta, typingMetrics } from "../lib/typing";
 import { useMountEffect } from "../lib/useMountEffect";
 import { store, useStore } from "../store/store";
 import { AmbiencePicker } from "../ui/Ambience";
@@ -328,7 +328,7 @@ function TypingStep({
         {chars.map((ch, k) => {
           const t = typed[k];
           const cls = t === undefined ? (k === typed.length ? "is-caret" : "") : same(t, ch) ? "is-ok" : "is-bad";
-          const show = mode === "dictation" && t === undefined ? (ch === " " ? " " : /[A-Za-z]/.test(ch) ? "·" : ch) : ch;
+          const show = mode === "dictation" && t === undefined ? maskedCharacter(ch) : ch;
           return (
             <span key={k} className={cls}>
               {show}
