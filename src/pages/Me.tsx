@@ -1,10 +1,18 @@
 import { Download, RotateCcw, Upload } from "lucide-react";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useAtlas } from "../atlas/context";
 import { isMastered } from "../store/srs";
 import { dayKey, exportBackup, importBackup, resetProgress, store, useStore, type Settings } from "../store/store";
 import { toast } from "../ui/Toast";
 import { streakOf } from "./Today";
+
+function heatLevel(v: number): number {
+  if (v === 0) return 0;
+  if (v < 10) return 1;
+  if (v < 25) return 2;
+  if (v < 50) return 3;
+  return 4;
+}
 
 export function Me({ privateAvailable }: { privateAvailable: boolean }) {
   const atlas = useAtlas();
@@ -12,6 +20,7 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
   const settings = useStore((s) => s.settings);
   const saveError = useStore((s) => s.saveError);
   const file = useRef<HTMLInputElement>(null);
+  const [nowMs] = useState(() => Date.now());
 
   const stats = useMemo(() => {
     const cards = Object.values(progress.cards);
@@ -19,18 +28,16 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
     const r = days.reduce((n, d) => n + d.r, 0);
     const c = days.reduce((n, d) => n + d.c, 0);
     const t = days.reduce((n, d) => n + d.t, 0);
-    const now = Date.now();
     const forecast = Array.from({ length: 7 }, (_, i) => {
-      const end = new Date();
+      const end = new Date(nowMs);
       end.setHours(23, 59, 59, 999);
       end.setDate(end.getDate() + i);
       const start = new Date(end);
       start.setHours(0, 0, 0, 0);
       return cards.filter((x) => (i === 0 ? x.due <= end.getTime() : x.due >= start.getTime() && x.due <= end.getTime())).length;
     });
-    void now;
     return { learned: cards.length, mastered: cards.filter(isMastered).length, reviews: r, accuracy: r ? Math.round((c / r) * 100) : 0, minutes: Math.round(t / 60), forecast };
-  }, [progress]);
+  }, [progress, nowMs]);
 
   const set = (patch: Partial<Settings>) => store.settings(patch);
   const download = () => {
@@ -51,8 +58,8 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
   return (
     <div className="page me">
       <header className="page-head">
-        <p className="eyebrow">Cá nhân</p>
-        <h1 className="display">Bầu trời sao của bạn</h1>
+        <h1 className="display">Hồ sơ &amp; Cài đặt</h1>
+        <p className="lede">Theo dõi tiến độ FSRS, tùy chỉnh mục tiêu ngày và sao lưu dữ liệu học tập cục bộ.</p>
       </header>
 
       <section className="stat-strip">
@@ -89,13 +96,13 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
 
       <div className="me-grid">
         <section className="panel">
-          <h3 className="eyebrow">20 tuần qua</h3>
-          <Heatmap days={progress.days} />
-          <p className="muted">Mỗi ô là một ngày, màu càng đậm làm càng nhiều câu.「Nhớ lâu dài」nghĩa là độ ổn định trí nhớ vượt 21 ngày.</p>
+          <h2 className="panel-title">20 tuần gần đây</h2>
+          <Heatmap days={progress.days} endMs={nowMs} />
+          <p className="muted">Mỗi ô là một ngày, màu càng đậm số lượt ôn càng nhiều. Nhớ lâu dài nghĩa là độ ổn định trí nhớ vượt 21 ngày.</p>
         </section>
 
         <section className="panel">
-          <h3 className="eyebrow">Lượng ôn tập 7 ngày tới</h3>
+          <h2 className="panel-title">Lượng ôn tập 7 ngày tới</h2>
           <ol className="forecast">
             {stats.forecast.map((n, i) => (
               <li key={i}>
@@ -108,12 +115,31 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
         </section>
 
         <section className="panel settings">
-          <h3 className="eyebrow">Cài đặt học tập</h3>
-          <Field label="Từ mới mỗi ngày" hint="Ôn tập không giới hạn, thuật toán chỉ sắp xếp từ sắp quên.">
+          <h2 className="panel-title">Cài đặt học tập</h2>
+          <Field label="Chế độ mục tiêu" hint="Chọn theo dõi tiến độ ngày theo số từ/lượt hoặc theo số phút học.">
+            <div className="segmented">
+              <button type="button" className={settings.goalMode === "words" ? "is-on" : ""} onClick={() => set({ goalMode: "words" })}>
+                Số từ
+              </button>
+              <button type="button" className={settings.goalMode === "time" ? "is-on" : ""} onClick={() => set({ goalMode: "time" })}>
+                Thời gian
+              </button>
+            </div>
+          </Field>
+          <Field label="Từ mới mỗi ngày" hint="Ôn tập không giới hạn, thuật toán FSRS sắp xếp thẻ sắp quên.">
             <div className="segmented">
               {[5, 10, 15, 20, 30].map((n) => (
-                <button key={n} className={settings.dailyNew === n ? "is-on" : ""} onClick={() => set({ dailyNew: n })}>
+                <button key={n} type="button" className={settings.dailyNew === n ? "is-on" : ""} onClick={() => set({ dailyNew: n })}>
                   {n}
+                </button>
+              ))}
+            </div>
+          </Field>
+          <Field label="Mục tiêu phút/ngày" hint="Tổng thời gian học FSRS và luyện đặt câu trong ngày.">
+            <div className="segmented">
+              {[15, 30, 45, 60].map((m) => (
+                <button key={m} type="button" className={settings.dailyMinutes === m ? "is-on" : ""} onClick={() => set({ dailyMinutes: m })}>
+                  {m}p
                 </button>
               ))}
             </div>
@@ -121,16 +147,16 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
           <Field label="Bắt đầu từ độ khó nào" hint="Bỏ qua các từ cấp thấp bạn đã quen thuộc.">
             <div className="segmented">
               {atlas.cefr.map((l, i) => (
-                <button key={l} className={settings.startLevel === i ? "is-on" : ""} onClick={() => set({ startLevel: i })}>
+                <button key={l} type="button" className={settings.startLevel === i ? "is-on" : ""} onClick={() => set({ startLevel: i })}>
                   {l}
                 </button>
               ))}
             </div>
           </Field>
-          <Field label="Tỷ lệ ghi nhớ mục tiêu" hint="Càng cao thì ôn càng thường xuyên. 90% là mức tối ưu cho đa số người học.">
+          <Field label="Tỷ lệ ghi nhớ mục tiêu" hint="Càng cao thì ôn càng thường xuyên. 90% là mức cân bằng tốt.">
             <div className="segmented">
               {[0.85, 0.9, 0.95].map((n) => (
-                <button key={n} className={settings.retention === n ? "is-on" : ""} onClick={() => set({ retention: n })}>
+                <button key={n} type="button" className={settings.retention === n ? "is-on" : ""} onClick={() => set({ retention: n })}>
                   {Math.round(n * 100)}%
                 </button>
               ))}
@@ -138,10 +164,10 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
           </Field>
           <Field label="Giọng phát âm">
             <div className="segmented">
-              <button className={settings.accent === "uk" ? "is-on" : ""} onClick={() => set({ accent: "uk" })}>
+              <button type="button" className={settings.accent === "uk" ? "is-on" : ""} onClick={() => set({ accent: "uk" })}>
                 Anh (UK)
               </button>
-              <button className={settings.accent === "us" ? "is-on" : ""} onClick={() => set({ accent: "us" })}>
+              <button type="button" className={settings.accent === "us" ? "is-on" : ""} onClick={() => set({ accent: "us" })}>
                 Mỹ (US)
               </button>
             </div>
@@ -155,7 +181,7 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
                   ["dark", "Tối"],
                 ] as const
               ).map(([k, l]) => (
-                <button key={k} className={settings.theme === k ? "is-on" : ""} onClick={() => set({ theme: k })}>
+                <button key={k} type="button" className={settings.theme === k ? "is-on" : ""} onClick={() => set({ theme: k })}>
                   {l}
                 </button>
               ))}
@@ -163,15 +189,14 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
           </Field>
           <Toggle label="Tự động phát âm" on={settings.autoplay} set={(v) => set({ autoplay: v })} />
           <Toggle label="Âm thanh thao tác" on={settings.sfx} set={(v) => set({ sfx: v })} />
-          <Toggle label="Hiệu ứng mở đầu (1 lần/ngày)" on={settings.splash} set={(v) => set({ splash: v })} />
           <Toggle label="Kèm câu hỏi chính tả khi ôn tập" on={settings.spell} set={(v) => set({ spell: v })} />
           {privateAvailable && (
             <Field label="Kho từ điển" hint="Kho từ riêng chỉ khả dụng trên máy chủ phát triển cục bộ.">
               <div className="segmented">
-                <button className={settings.dataset === "open" ? "is-on" : ""} onClick={() => set({ dataset: "open" })}>
+                <button type="button" className={settings.dataset === "open" ? "is-on" : ""} onClick={() => set({ dataset: "open" })}>
                   Từ điển mở
                 </button>
-                <button className={settings.dataset === "private" ? "is-on" : ""} onClick={() => set({ dataset: "private" })}>
+                <button type="button" className={settings.dataset === "private" ? "is-on" : ""} onClick={() => set({ dataset: "private" })}>
                   Bộ riêng 8000
                 </button>
               </div>
@@ -180,18 +205,19 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
         </section>
 
         <section className="panel">
-          <h3 className="eyebrow">Dữ liệu</h3>
-          <p className="muted">Tiến độ chỉ lưu trong trình duyệt của thiết bị này: không cần tài khoản, không máy chủ. Khi đổi máy, chỉ cần xuất sao lưu và nhập lại.</p>
+          <h2 className="panel-title">Dữ liệu &amp; Sao lưu</h2>
+          <p className="muted">Tiến độ chỉ lưu trong trình duyệt của thiết bị này: không cần tài khoản, không máy chủ. Khi đổi máy, hãy xuất sao lưu JSON và nhập lại.</p>
           {saveError && <p className="warn-text">Trình duyệt từ chối lưu (có thể do chế độ ẩn danh hoặc đầy bộ nhớ). Vui lòng sớm xuất sao lưu.</p>}
           <div className="data-actions">
-            <button className="btn btn-ghost" onClick={download}>
+            <button type="button" className="btn btn-ghost" onClick={download}>
               <Download size={18} /> Xuất sao lưu
             </button>
-            <button className="btn btn-ghost" onClick={() => file.current?.click()}>
+            <button type="button" className="btn btn-ghost" onClick={() => file.current?.click()}>
               <Upload size={18} /> Nhập sao lưu
             </button>
             <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && restore(e.target.files[0]).finally(() => (e.target.value = ""))} />
             <button
+              type="button"
               className="btn btn-ghost btn-danger"
               onClick={() => {
                 if (confirm("Bạn có chắc chắn muốn xóa toàn bộ lịch sử học tập? Thao tác này không thể hoàn tác, bạn nên xuất bản sao lưu trước.")) {
@@ -231,10 +257,10 @@ function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boole
   );
 }
 
-function Heatmap({ days }: { days: Record<string, { r: number }> }) {
+function Heatmap({ days, endMs }: { days: Record<string, { r: number }>; endMs: number }) {
   const weeks = 20;
-  const end = new Date();
-  const start = new Date();
+  const end = new Date(endMs);
+  const start = new Date(endMs);
   start.setDate(end.getDate() - (weeks * 7 - 1) - end.getDay());
   const cells: { k: string; v: number; future: boolean }[] = [];
   const d = new Date(start);
@@ -243,11 +269,10 @@ function Heatmap({ days }: { days: Record<string, { r: number }> }) {
     cells.push({ k, v: days[k]?.r ?? 0, future: d > end });
     d.setDate(d.getDate() + 1);
   }
-  const lvl = (v: number) => (v === 0 ? 0 : v < 10 ? 1 : v < 25 ? 2 : v < 50 ? 3 : 4);
   return (
     <div className="heatmap" role="img" aria-label="Biểu đồ nhiệt học tập">
       {cells.map((c) => (
-        <span key={c.k} className={`h${c.future ? "x" : lvl(c.v)}`} title={`${c.k} · ${c.v} câu`} />
+        <span key={c.k} className={`h${c.future ? "x" : heatLevel(c.v)}`} title={`${c.k} · ${c.v} lượt`} />
       ))}
     </div>
   );

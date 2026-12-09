@@ -39,7 +39,7 @@ export interface DayStat {
 
 export interface TypingRound {
   at: number;
-  mode: "word" | "sentence" | "dictation";
+  mode: "word" | "sentence" | "dictation" | "compose";
   items: number;
   wpm: number;
   accuracy: number;
@@ -63,6 +63,8 @@ export interface Settings {
   accent: Accent;
   autoplay: boolean;
   dailyNew: number;
+  goalMode: "words" | "time";
+  dailyMinutes: number;
   retention: number;
   theme: "system" | "light" | "dark";
   sfx: boolean;
@@ -83,8 +85,10 @@ export const defaultSettings: Settings = {
   accent: "uk",
   autoplay: true,
   dailyNew: 10,
+  goalMode: "words",
+  dailyMinutes: 30,
   retention: 0.9,
-  theme: "dark",
+  theme: "light",
   sfx: true,
   spell: true,
   startLevel: 0,
@@ -191,7 +195,7 @@ export function sanitizeProgress(v: unknown, datasetId: string): Progress {
     out.typing = v.typing
       .filter(
         (t): t is TypingRound =>
-          isObj(t) && num(t.at, 0) && ["word", "sentence", "dictation"].includes(t.mode as string) && num(t.items, 0) && num(t.wpm, 0, 400) && num(t.accuracy, 0, 100),
+          isObj(t) && num(t.at, 0) && ["word", "sentence", "dictation", "compose"].includes(t.mode as string) && num(t.items, 0) && num(t.wpm, 0, 400) && num(t.accuracy, 0, 100),
       )
       .slice(-500);
   const s = v.session;
@@ -206,6 +210,8 @@ export function sanitizeSettings(v: unknown): Settings {
   if (v.accent === "uk" || v.accent === "us") s.accent = v.accent;
   if (typeof v.autoplay === "boolean") s.autoplay = v.autoplay;
   if (num(v.dailyNew, 0, 100)) s.dailyNew = Math.round(v.dailyNew as number);
+  if (v.goalMode === "words" || v.goalMode === "time") s.goalMode = v.goalMode;
+  if (num(v.dailyMinutes, 10, 240)) s.dailyMinutes = Math.round(v.dailyMinutes as number);
   if (num(v.retention, 0.7, 0.97)) s.retention = v.retention as number;
   if (v.theme === "system" || v.theme === "light" || v.theme === "dark") s.theme = v.theme;
   if (typeof v.sfx === "boolean") s.sfx = v.sfx;
@@ -247,6 +253,7 @@ function emit() {
 
 function scheduleSave() {
   dirty = true;
+  if (typeof window === "undefined") return;
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(flush, 250);
 }
@@ -272,7 +279,7 @@ async function hydrateFromIdb(datasetId: string) {
 }
 
 export function flush() {
-  window.clearTimeout(saveTimer);
+  if (typeof window !== "undefined") window.clearTimeout(saveTimer);
   if (!dirty) return;
   dirty = false;
   const progressWritten = loadedId !== state.progress.datasetId || write(progressKey(state.progress.datasetId), state.progress);
@@ -354,6 +361,12 @@ export function bumpDay(p: Progress, patch: Partial<DayStat>): Progress {
       [k]: { n: d.n + (patch.n ?? 0), r: d.r + (patch.r ?? 0), c: d.c + (patch.c ?? 0), t: d.t + (patch.t ?? 0) },
     },
   };
+}
+
+/** Record active study seconds into today's stats, clamped to 0..90 per step. */
+export function recordStudySeconds(seconds: number): void {
+  const clamped = Number.isFinite(seconds) ? Math.max(0, Math.min(90, Math.round(seconds))) : 0;
+  store.progress((p) => bumpDay(p, { t: clamped }));
 }
 
 export function toggleBookmark(id: string) {

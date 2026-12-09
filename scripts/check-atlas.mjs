@@ -11,6 +11,19 @@ const errors = [];
 const warn = { headwordNotInExample: 0, missingIpa: 0, oneExample: 0 };
 const fail = (msg) => errors.length < 50 && errors.push(msg);
 
+const readDirSet = (sub) => {
+  const dir = path.join(pub, sub);
+  return fs.existsSync(dir) ? new Set(fs.readdirSync(dir)) : new Set();
+};
+const mediaDirs = [
+  [1, "img", ".webp"],
+  [1, "thumb", ".webp"],
+  [2, "audio/uk", ".mp3"],
+  [4, "audio/us", ".mp3"],
+  [8, "audio/ex", ".mp3"],
+  [16, "audio/ex2", ".mp3"],
+].map(([bit, dir, ext]) => [bit, dir, ext, readDirSet(dir)]);
+
 if (index.words.length !== index.count) fail(`count ${index.count} != rows ${index.words.length}`);
 const ids = new Set();
 index.words.forEach((r, i) => {
@@ -20,15 +33,9 @@ index.words.forEach((r, i) => {
   if (!word || !zh) fail(`empty word or meaning: ${id}`);
   if (!(cefr >= 0 && cefr < index.cefr.length)) fail(`bad level: ${id}`);
   if (!(topic >= 0 && topic < index.topics.length)) fail(`bad topic: ${id}`);
-  const need = [
-    [1, `img/${id}.webp`],
-    [1, `thumb/${id}.webp`],
-    [2, `audio/uk/${id}.mp3`],
-    [4, `audio/us/${id}.mp3`],
-    [8, `audio/ex/${id}.mp3`],
-    [16, `audio/ex2/${id}.mp3`],
-  ];
-  for (const [bit, file] of need) if (media & bit && !fs.existsSync(path.join(pub, file))) fail(`missing ${file}`);
+  for (const [bit, dir, ext, files] of mediaDirs) {
+    if (media & bit && !files.has(`${id}${ext}`)) fail(`missing ${dir}/${id}${ext}`);
+  }
 });
 
 /** Irregular inflections (shared with `src/lib/text.ts`) so past/participle examples are not miscounted. */

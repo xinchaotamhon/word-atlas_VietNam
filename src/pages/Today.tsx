@@ -1,30 +1,28 @@
-import { ArrowRight, Flame, Keyboard, Sparkles } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { ArrowRight, Flame } from "lucide-react";
+import { useMemo, useState } from "react";
 import { prefetch, useAtlas, useEntry } from "../atlas/context";
 import { go, openWord } from "../lib/router";
 import { cue } from "../lib/sound";
 import { hashSeed } from "../lib/text";
+import { useMountEffect } from "../lib/useMountEffect";
 import { buildSession, masteredCount, todayPlan } from "../store/session";
-import { isMastered } from "../store/srs";
 import { dayKey, store, useStore } from "../store/store";
-import { Galaxy } from "../galaxy/Galaxy";
 import { Highlight, Pronounce } from "../ui/EntryView";
 import { Illustration } from "../ui/Illustration";
 import { Ring } from "../ui/Ring";
-
-const BRAND = `${import.meta.env.BASE_URL}brand`;
+import { SentenceDrill } from "../ui/SentenceDrill";
 
 function greeting(h: number) {
-  if (h < 5) return "Đêm đã khuya";
+  if (h < 5) return "Luyện tập buổi khuya";
   if (h < 11) return "Chào buổi sáng";
   if (h < 14) return "Chào buổi trưa";
   if (h < 18) return "Chào buổi chiều";
   return "Chào buổi tối";
 }
 
-export function streakOf(days: Record<string, { r: number }>) {
+export function streakOf(days: Record<string, { r: number }>, nowMs?: number) {
   let n = 0;
-  const d = new Date();
+  const d = nowMs !== undefined ? new Date(nowMs) : new Date();
   if (!(days[dayKey(d)]?.r > 0)) d.setDate(d.getDate() - 1);
   while (days[dayKey(d)]?.r > 0) {
     n++;
@@ -38,20 +36,30 @@ export function Today() {
   const progress = useStore((s) => s.progress);
   const settings = useStore((s) => s.settings);
   const plan = useMemo(() => todayPlan(atlas, progress, settings), [atlas, progress, settings]);
-  // Warm the first cards of today's journey so the session opens instantly.
-  const firstIds = [...plan.due.slice(0, 4), ...plan.fresh.slice(0, 6)].join(",");
-  useEffect(() => {
-    const ids = firstIds.split(",").filter(Boolean);
+  const [todayDate] = useState(() => new Date());
+
+  // Warm the first cards of today's session on mount so opening FSRS feels immediate.
+  useMountEffect(() => {
+    const initialPlan = todayPlan(atlas, store.get().progress, store.get().settings);
+    const ids = [...initialPlan.due.slice(0, 4), ...initialPlan.fresh.slice(0, 6)];
+    if (!ids.length) return;
     const t = window.setTimeout(() => void prefetch(atlas, ids), 800);
     return () => window.clearTimeout(t);
-  }, [atlas, firstIds]);
-  const now = new Date();
-  const today = progress.days[dayKey()];
-  const streak = streakOf(progress.days);
+  });
+
+  const todayKey = dayKey(todayDate);
+  const today = progress.days[todayKey];
+  const streak = streakOf(progress.days, todayDate.getTime());
   const active = progress.session && !progress.session.finished ? progress.session : null;
   const total = plan.due.length + plan.fresh.length;
-  const goal = settings.dailyNew + Math.min(plan.due.length, 60);
-  const doneToday = today?.r ?? 0;
+
+  const isTimeGoal = settings.goalMode === "time";
+  const wordGoal = Math.max(1, settings.dailyNew + Math.min(plan.due.length, 60));
+  const doneWords = today?.r ?? 0;
+  const doneSeconds = today?.t ?? 0;
+  const doneMinutes = Math.floor(doneSeconds / 60);
+  const timeTargetSeconds = Math.max(60, settings.dailyMinutes * 60);
+  const goalRatio = isTimeGoal ? doneSeconds / timeTargetSeconds : doneWords / wordGoal;
 
   const start = (opts?: { reviewOnly?: boolean; extra?: number }) => {
     if (!active) {
@@ -64,118 +72,114 @@ export function Today() {
   };
 
   const week = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
+    const d = new Date(todayDate);
     d.setDate(d.getDate() - (6 - i));
     const k = dayKey(d);
     const viDays = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-    return { k, label: viDays[d.getDay()], v: progress.days[k]?.r ?? 0, today: i === 6 };
+    const stat = progress.days[k];
+    const value = isTimeGoal ? Math.round((stat?.t ?? 0) / 60) : (stat?.r ?? 0);
+    return { k, label: viDays[d.getDay()], value, today: i === 6 };
   });
 
+  const maxWeekVal = Math.max(isTimeGoal ? settings.dailyMinutes : 40, ...week.map((d) => d.value));
   const learned = Object.keys(progress.cards).length;
   const mastered = masteredCount(progress);
-  const teaser = (active ? active.newIds : plan.fresh).slice(0, 5).map((id) => atlas.byId.get(id)!).filter(Boolean);
+  const viWeekday = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"][todayDate.getDay()];
 
   return (
     <div className="page today">
-      <header className="greet">
-        <p className="eyebrow">
-          Ngày {now.getDate()} tháng {now.getMonth() + 1} · {["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"][now.getDay()]}
-        </p>
-        <h1 className="display">{greeting(now.getHours())}, nhà thám hiểm.</h1>
+      <header className="today-head">
+        <div>
+          <p className="today-date">
+            {viWeekday}, ngày {todayDate.getDate()} tháng {todayDate.getMonth() + 1}
+          </p>
+          <h1 className="today-title">{greeting(todayDate.getHours())}</h1>
+        </div>
+        <span className={`streak ${streak ? "is-on" : ""}`}>
+          <Flame size={16} /> Chuỗi {streak} ngày
+        </span>
       </header>
 
-      <section className={`journey ${total === 0 && !active ? "is-clear" : ""}`}>
-        <img className="journey-art" src={`${BRAND}/hero.webp`} alt="" fetchPriority="high" />
-        <div className="journey-body">
-          {active ? (
-            <>
-              <p className="eyebrow eyebrow-light">Hành trình đang diễn ra</p>
-              <h2>
-                Còn <b>{active.steps.length - active.index}</b> bước
-              </h2>
-              <p className="journey-lede">Tiến độ đã lưu, bạn có thể tiếp tục bất cứ lúc nào.</p>
-            </>
-          ) : total > 0 ? (
-            <>
-              <p className="eyebrow eyebrow-light">Hành trình hôm nay</p>
-              <h2>
-                {plan.due.length > 0 && (
-                  <>
-                    Ôn tập <b>{plan.due.length}</b>
-                  </>
-                )}
-                {plan.due.length > 0 && plan.fresh.length > 0 && <i> · </i>}
-                {plan.fresh.length > 0 && (
-                  <>
-                    Từ mới <b>{plan.fresh.length}</b>
-                  </>
-                )}
-              </h2>
-              <p className="journey-lede">Khoảng {plan.minutes} phút. Ôn cũ trước, học mới sau.</p>
-            </>
-          ) : (
-            <>
-              <p className="eyebrow eyebrow-light">Đã hoàn thành hôm nay</p>
-              <h2>Các vì sao hôm nay đều đã thắp sáng.</h2>
-              <p className="journey-lede">Não bộ cần thời gian lắng đọng. Bạn vẫn có thể học thêm nếu muốn.</p>
-            </>
-          )}
-          {teaser.length > 0 && (
-            <div className="teaser" aria-label="Từ mới sẽ gặp hôm nay">
-              {teaser.map((w, i) => (
-                <Illustration key={w.id} src={atlas.img(w, "thumb")} word={w.word} topic={w.topic} className={`teaser-${i}`} />
-              ))}
-              <span>Từ mới sẽ gặp hôm nay</span>
+      <div className="today-primary">
+        <section className="panel goal-panel" aria-label="Mục tiêu hôm nay">
+          <div className="goal-head">
+            <h2 className="panel-title">Mục tiêu hôm nay</h2>
+            <div className="segmented goal-toggle" role="group" aria-label="Chế độ mục tiêu">
+              <button type="button" className={!isTimeGoal ? "is-on" : ""} onClick={() => store.settings({ goalMode: "words" })} aria-pressed={!isTimeGoal}>
+                Số từ
+              </button>
+              <button type="button" className={isTimeGoal ? "is-on" : ""} onClick={() => store.settings({ goalMode: "time" })} aria-pressed={isTimeGoal}>
+                Thời gian
+              </button>
             </div>
-          )}
-          <div className="journey-actions">
+          </div>
+
+          <div className="goal-ring-row">
+            <Ring value={goalRatio} size={112} stroke={8} tone={goalRatio >= 1 ? "sage" : "terra"}>
+              <b>{isTimeGoal ? doneMinutes : doneWords}</b>
+              <small>{isTimeGoal ? `/ ${settings.dailyMinutes} phút` : `/ ${wordGoal} lượt`}</small>
+            </Ring>
+            <div className="goal-meta">
+              {active ? (
+                <>
+                  <p className="goal-headline">Đang dở {active.steps.length - active.index} bước</p>
+                  <p className="goal-sub">Tiến độ phiên FSRS đã được lưu, bấm để tiếp tục ngay.</p>
+                </>
+              ) : total > 0 ? (
+                <>
+                  <p className="goal-headline">
+                    Ôn {plan.due.length} · Mới {plan.fresh.length}
+                  </p>
+                  <p className="goal-sub">Ước tính {plan.minutes} phút · Ôn thẻ đến hạn trước, học từ mới sau.</p>
+                </>
+              ) : (
+                <>
+                  <p className="goal-headline">Đã xong lượt FSRS hôm nay</p>
+                  <p className="goal-sub">Bạn có thể chuyển sang luyện đặt câu bên cạnh hoặc học thêm từ mới.</p>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="goal-actions">
             {active || total > 0 ? (
-              <button className="btn btn-primary btn-xl" onClick={() => start()}>
-                {active ? "Tiếp tục học" : "Bắt đầu học hôm nay"} <ArrowRight size={20} />
+              <button type="button" className="btn btn-primary btn-xl" onClick={() => start()}>
+                {active ? "Tiếp tục học FSRS" : "Học từ & Ôn FSRS"} <ArrowRight size={18} />
               </button>
             ) : (
-              <button className="btn btn-primary btn-xl" onClick={() => start({ extra: 5 })}>
-                Học thêm 5 từ mới <Sparkles size={18} />
+              <button type="button" className="btn btn-primary btn-xl" onClick={() => start({ extra: 5 })}>
+                Học thêm 5 từ mới <ArrowRight size={18} />
               </button>
             )}
             {!active && plan.due.length > 0 && plan.fresh.length > 0 && (
-              <button className="btn btn-glass" onClick={() => start({ reviewOnly: true })}>
+              <button type="button" className="btn btn-ghost" onClick={() => start({ reviewOnly: true })}>
                 Chỉ ôn tập
               </button>
             )}
-            {!active && total === 0 && (
-              <button className="btn btn-glass" onClick={() => go({ page: "practice" })}>
-                <Keyboard size={18} /> Luyện gõ từ
-              </button>
-            )}
           </div>
-        </div>
-      </section>
+        </section>
 
-      <div className="today-grid">
-        <WordOfDay />
+        <SentenceDrill compact onOpenFull={() => go({ page: "practice" })} />
+      </div>
 
+      <div className="today-secondary">
         <section className="panel streak-panel">
           <div className="panel-head">
-            <h3 className="eyebrow">Tuần này</h3>
-            <span className={`streak ${streak ? "is-on" : ""}`}>
-              <Flame size={16} /> Chuỗi {streak} ngày
-            </span>
+            <h2 className="panel-title">Nhịp học 7 ngày</h2>
+            <span className="muted">{isTimeGoal ? "Đơn vị: phút/ngày" : "Đơn vị: lượt ôn/ngày"}</span>
           </div>
-          <div className="streak-body">
-            <Ring value={goal ? doneToday / goal : 0} size={112} stroke={8} tone="terra">
-              <b>{doneToday}</b>
-              <small>Hôm nay</small>
-            </Ring>
-            <ol className="week">
-              {week.map((d) => (
-                <li key={d.k} className={`${d.v ? "is-on" : ""} ${d.today ? "is-today" : ""}`} title={`${d.k}: ${d.v} câu`}>
-                  <span style={{ "--h": Math.min(1, d.v / 40) } as React.CSSProperties} />
-                  <small>{d.label}</small>
-                </li>
-              ))}
-            </ol>
-          </div>
+          <ol className="week">
+            {week.map((d) => (
+              <li
+                key={d.k}
+                className={`${d.value > 0 ? "is-on" : ""} ${d.today ? "is-today" : ""}`}
+                title={`${d.k}: ${d.value} ${isTimeGoal ? "phút" : "lượt"}`}
+              >
+                <span style={{ "--h": Math.min(1, d.value / maxWeekVal) } as React.CSSProperties} />
+                <small>{d.label}</small>
+              </li>
+            ))}
+          </ol>
           <dl className="mini-stats">
             <div>
               <dt>Đã học</dt>
@@ -186,60 +190,43 @@ export function Today() {
               <dd>{mastered.toLocaleString()}</dd>
             </div>
             <div>
-              <dt>Tổng số từ</dt>
-              <dd>{atlas.count.toLocaleString()}</dd>
+              <dt>Hôm nay</dt>
+              <dd>
+                {doneMinutes}
+                <small>phút</small>
+              </dd>
             </div>
           </dl>
         </section>
 
-        <LevelPath />
-        <GalaxyPanel learned={learned} total={atlas.count} />
-        <Topics />
+        <WordOfDay todayKey={todayKey} />
       </div>
     </div>
   );
 }
 
-function GalaxyPanel({ learned, total }: { learned: number; total: number }) {
-  const ids = useStore((s) => s.progress.cards);
-  const todayIds = useMemo(() => {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    return Object.entries(ids)
-      .filter(([, c]) => c.seen >= start.getTime())
-      .map(([id]) => id);
-  }, [ids]);
-  return (
-    <section className="galaxy-panel" onClick={() => go({ page: "atlas", view: "galaxy" })} role="link" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && go({ page: "atlas", view: "galaxy" })}>
-      <Galaxy mode="mini" highlight={todayIds} />
-      <div className="galaxy-panel-copy">
-        <p className="eyebrow eyebrow-light">Bản đồ sao từ vựng</p>
-        <h3>
-          Đã thắp sáng <b>{learned.toLocaleString()}</b> vì sao
-        </h3>
-        <p>{learned ? `Còn ${(total - learned).toLocaleString()} vì sao đang chờ bạn. Màu vàng là những sao vừa thắp sáng hôm nay.` : `${total.toLocaleString()} từ là ${total.toLocaleString()} vì sao. Học một từ, thắp sáng một vì sao.`}</p>
-        <span className="btn btn-glass">
-          Mở Bản đồ sao <ArrowRight size={18} />
-        </span>
-      </div>
-    </section>
-  );
-}
-
-function WordOfDay() {
+function WordOfDay({ todayKey }: { todayKey: string }) {
   const atlas = useAtlas();
   const pick = useMemo(() => {
     const pool = atlas.words.filter((w) => w.cefr >= 2 && w.media & 1);
     const list = pool.length ? pool : atlas.words;
-    return list[hashSeed(dayKey()) % list.length];
-  }, [atlas]);
+    return list[hashSeed(todayKey) % list.length];
+  }, [atlas, todayKey]);
   const { entry } = useEntry(pick?.id);
   if (!pick) return null;
+  const enSense = entry?.senses?.[0]?.en;
   return (
-    <section className="panel wotd" onClick={() => openWord(pick.id)} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && openWord(pick.id)} aria-label={`Từ vựng hôm nay: ${pick.word}`}>
+    <section
+      className="panel wotd"
+      onClick={() => openWord(pick.id)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => e.key === "Enter" && openWord(pick.id)}
+      aria-label={`Từ vựng hôm nay: ${pick.word}`}
+    >
       <Illustration src={atlas.img(pick)} word={pick.word} topic={pick.topic} className="wotd-art" />
       <div className="wotd-body">
-        <h3 className="eyebrow">Từ vựng hôm nay</h3>
+        <h2 className="panel-title">Từ vựng hôm nay</h2>
         <p className="wotd-word" lang="en">
           {pick.word}
         </p>
@@ -248,96 +235,18 @@ function WordOfDay() {
             <Pronounce entry={entry} refw={pick} />
           </div>
         )}
-        <p className="wotd-zh">{entry?.senses?.[0]?.en || pick.zh}</p>
+        <p className="wotd-zh">{pick.zh}</p>
+        {enSense && enSense !== pick.zh && (
+          <p className="wotd-en-sub" lang="en">
+            {enSense}
+          </p>
+        )}
         {entry?.ex[0] && (
           <p className="wotd-ex" lang="en">
             <Highlight text={entry.ex[0].en} word={entry.w} />
           </p>
         )}
       </div>
-    </section>
-  );
-}
-
-function LevelPath() {
-  const atlas = useAtlas();
-  const cards = useStore((s) => s.progress.cards);
-  const start = useStore((s) => s.settings.startLevel);
-  const levels = useMemo(() => {
-    const out = atlas.cefr.map((name) => ({ name, total: 0, seen: 0, mastered: 0 }));
-    for (const w of atlas.words) {
-      const l = out[w.cefr];
-      l.total++;
-      const c = cards[w.id];
-      if (c) {
-        l.seen++;
-        if (isMastered(c)) l.mastered++;
-      }
-    }
-    return out;
-  }, [atlas, cards]);
-  const NAMES = ["Sơ cấp", "Cơ bản", "Trung cấp", "Trung cao", "Cao cấp", "Thành thạo"];
-  return (
-    <section className="panel path-panel">
-      <div className="panel-head">
-        <h3 className="eyebrow">Lộ trình học · Từ A1 đến C2</h3>
-        <span className="legend">
-          <i className="lg-seen" /> Đã học <i className="lg-done" /> Đã thuộc
-        </span>
-      </div>
-      <ol className="route">
-        {levels.map((l, i) => {
-          const seen = l.seen / Math.max(1, l.total);
-          const done = l.mastered / Math.max(1, l.total);
-          return (
-            <li key={l.name} className={`${i === start ? "is-start" : ""} ${l.seen ? "is-on" : ""}`}>
-              <button onClick={() => go({ page: "atlas", level: l.name })} aria-label={`${l.name} ${NAMES[i]}, đã học ${l.seen} / ${l.total}`}>
-                <span className="station" style={{ "--seen": seen, "--done": done } as React.CSSProperties}>
-                  <b>{l.name}</b>
-                </span>
-                <span className="station-name">{NAMES[i]}</span>
-                <span className="station-count">
-                  {l.seen}
-                  <small>/{l.total}</small>
-                </span>
-                {i === start && <span className="station-flag">Bắt đầu</span>}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </section>
-  );
-}
-
-function Topics() {
-  const atlas = useAtlas();
-  const counts = useMemo(() => {
-    const c = new Array(atlas.topics.length).fill(0);
-    atlas.words.forEach((w) => c[w.topic]++);
-    return c;
-  }, [atlas]);
-  return (
-    <section className="topics-panel">
-      <div className="panel-head">
-        <h3 className="eyebrow">Khám phá theo chủ đề IELTS</h3>
-        <button className="link" onClick={() => go({ page: "atlas" })}>
-          Mở từ điển
-        </button>
-      </div>
-      <ul className="topic-tiles">
-        {atlas.topics.map(([key, name], i) => (
-          <li key={key}>
-            <button onClick={() => go({ page: "atlas", topic: key })}>
-              <img src={`${BRAND}/topic-${key}.webp`} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
-              <span>
-                <b>{name}</b>
-                <small>{counts[i]} từ</small>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

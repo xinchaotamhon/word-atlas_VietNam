@@ -1,22 +1,30 @@
 @echo off
-chcp 65001 >nul
-title Word Atlas - Local Server
-
-cd /d "%~dp0"
+rem Fallback entrypoint for standalone public clones (or launch via cua-mo.exe --open ban-do-tieng-anh).
+setlocal
+cd /d "%~dp0" || exit /b 1
 
 echo ========================================================
-echo               WORD ATLAS - KHỞI CHẠY ỨNG DỤNG
+echo          WORD ATLAS - START LOCAL PREVIEW / DEV
 echo ========================================================
 echo.
-echo Đang khởi động máy chủ Vite (phát triển)...
-echo Ứng dụng chạy tại: http://localhost:5188
-echo Nhấn Ctrl+C để dừng server.
+echo Local app URL: http://localhost:5188
+echo Close this window or press Ctrl+C to stop the server.
 echo.
 
-:: Mở trình duyệt web sau 2 giây
-start "" cmd /c "timeout /t 2 /nobreak >nul & start http://localhost:5188"
-
-:: Khởi chạy Vite dev server
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "Start-Process 'http://localhost:5188'" >nul 2>nul
+where node >nul 2>nul
+if not errorlevel 1 if exist "%~dp0node_modules\vite\bin\vite.js" (
+  if exist "%~dp0dist\index.html" (
+    node "%~dp0node_modules\vite\bin\vite.js" preview %*
+    goto :done
+  )
+  node "%~dp0node_modules\vite\bin\vite.js" %*
+  goto :done
+)
 call pnpm run dev
-
-pause
+:done
+set "RC=%ERRORLEVEL%"
+if not "%RC%"=="0" (
+  "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "if (-not [Console]::IsInputRedirected) { Write-Host 'Press any key to close...'; [void][Console]::ReadKey($true) }"
+)
+exit /b %RC%

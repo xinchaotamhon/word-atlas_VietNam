@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0D1120" />
-    <meta name="twitter:title" content="Word Atlas · Mỗi từ một bức tranh, thắp sáng IELTS" />
+    <meta name="theme-color" content="#F4F0E7" />
+    <meta name="twitter:title" content="Tự học Tiếng Anh · Word Atlas" />
     <meta name="twitter:image" content="https://xinchaotamhon.github.io/word-atlas_VietNam/brand/og-card.jpg" />
-    <title>Word Atlas · Mỗi từ một bức tranh, thắp sáng IELTS</title>
-    <meta name="description" content="7.298 từ vựng IELTS cốt lõi với hình minh họa, phát âm Anh/Mỹ và ví dụ nguyên bản. Học một từ, thắp sáng một vì sao." />
+    <title>Tự học Tiếng Anh · Word Atlas</title>
+    <meta name="description" content="Mỗi từ một ngữ cảnh, ghép câu bật phản xạ. 7.298 từ vựng với hình minh họa, phát âm Anh/Mỹ, lịch ôn FSRS và luyện đặt câu theo khung ngữ pháp." />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Word Atlas · Mỗi từ một bức tranh, thắp sáng IELTS" />
-    <meta property="og:description" content="7.298 từ vựng IELTS, mỗi từ đều có một bức tranh minh họa. Học một từ, thắp sáng một vì sao." />
+    <meta property="og:title" content="Tự học Tiếng Anh · Word Atlas" />
+    <meta property="og:description" content="Mỗi từ một ngữ cảnh, ghép câu bật phản xạ. 7.298 từ vựng kèm phát âm Anh/Mỹ, ôn tập FSRS và luyện đặt câu theo khung ngữ pháp." />
     <meta property="og:image" content="https://xinchaotamhon.github.io/word-atlas_VietNam/brand/og-card.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
@@ -18,14 +18,17 @@
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <link rel="preload" href="%BASE_URL%atlas/index.json" as="fetch" crossorigin="anonymous" />
     <script>
-      // Apply the saved theme (dark by default) before first paint.
+      // Apply the saved theme (warm paper light by default) before first paint.
       (function () {
-        var t = "dark";
+        var t = "light";
         try {
           var s = JSON.parse(localStorage.getItem("word-atlas:settings") || "{}");
           if (s.theme) t = s.theme;
         } catch (e) {}
         if (t !== "system") document.documentElement.setAttribute("data-theme", t);
+        var isDark = t === "dark" || (t === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", isDark ? "#0E1115" : "#F4F0E7");
       })();
       // Unregister any legacy service workers to prevent Safari reload loop
       if ("serviceWorker" in navigator) {
@@ -43,7 +46,7 @@
         if (!el) {
           el = document.createElement("div");
           el.id = "diag-banner";
-          el.style.cssText = "position:fixed;top:12px;left:12px;right:12px;z-index:999999;padding:14px;border-radius:10px;font:13px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;color:#fff;word-break:break-word;box-shadow:0 8px 24px rgba(0,0,0,0.6);";
+          el.style.cssText = "position:fixed;top:12px;left:12px;right:12px;z-index:999999;padding:14px;border-radius:10px;font:13px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;color:#fff;word-break:break-word;box-shadow:0 8px 24px rgba(0,0,0,0.4);";
           (document.body || document.documentElement).appendChild(el);
         }
         el.style.background = color || "#b91c1c";
@@ -53,17 +56,17 @@
       window.addEventListener("error", function (e) {
         var loc = (e.filename || "") + (e.lineno ? ":" + e.lineno : "") + (e.colno ? ":" + e.colno : "");
         var detail = (e.message || "Unknown error") + (loc ? "\n" + loc : "") + (e.error && e.error.stack ? "\n" + e.error.stack : "");
-        showDiag("⚠️ LỖI JAVASCRIPT:", detail, "#b91c1c");
+        showDiag("LỖI JAVASCRIPT:", detail, "#b91c1c");
       });
 
       window.addEventListener("unhandledrejection", function (e) {
         var reason = e.reason ? (e.reason.stack || e.reason.message || String(e.reason)) : "Unknown rejection";
-        showDiag("⚠️ LỖI PROMISE / BẤT ĐỒNG BỘ:", String(reason), "#b91c1c");
+        showDiag("LỖI PROMISE / BẤT ĐỒNG BỘ:", String(reason), "#b91c1c");
       });
 
       setTimeout(function () {
         if (!window.__moduleExecuted && !document.getElementById("diag-banner")) {
-          showDiag("⚠️ CẢNH BÁO TẢI GÓI:", "Mã JavaScript (module) chưa hoàn tất tải sau 4s. Trình duyệt có thể bị chặn hoặc mất kết nối CDN.", "#d97706");
+          showDiag("CẢNH BÁO TẢI GÓI:", "Mã JavaScript (module) chưa hoàn tất tải sau 4s. Trình duyệt có thể bị chặn hoặc mất kết nối mạng.", "#b45309");
         }
       }, 4000);
     </script>

@@ -1,4 +1,4 @@
-import { BookOpen, ChevronLeft, ChevronRight, Compass, Github, Keyboard, Moon, RefreshCw, Search, Sun, Swords, User } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Compass, GraduationCap, Moon, RefreshCw, Search, Sun, Swords, User } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AtlasContext, useAtlas, useEntry } from "./atlas/context";
 import { loadOpenAtlas, loadPrivateAtlas } from "./atlas/data";
@@ -25,12 +25,15 @@ import { Sheet } from "./ui/Sheet";
 import { Toasts } from "./ui/Toast";
 
 const NAV: { page: Route["page"]; label: string; icon: typeof Compass }[] = [
-  { page: "today", label: "Hôm nay", icon: Compass },
+  { page: "today", label: "Hôm nay & Luyện câu", icon: Compass },
   { page: "atlas", label: "Từ điển", icon: BookOpen },
-  { page: "practice", label: "Luyện tập", icon: Keyboard },
   { page: "arena", label: "Đấu trường", icon: Swords },
-  { page: "me", label: "Cá nhân", icon: User },
 ];
+
+function isNavActive(tabPage: Route["page"], currentPage: Route["page"]): boolean {
+  if (tabPage === "today") return currentPage === "today" || currentPage === "practice";
+  return currentPage === tabPage;
+}
 
 function useTheme() {
   const theme = useStore((s) => s.settings.theme);
@@ -39,7 +42,7 @@ function useTheme() {
     if (theme === "system") root.removeAttribute("data-theme");
     else root.setAttribute("data-theme", theme);
     const dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0D1120" : "#F6F1E7");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0E1115" : "#F4F0E7");
   }, [theme]);
   return theme;
 }
@@ -108,8 +111,6 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
   const [palette, setPalette] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<AppVersionInfo | null>(null);
   const focus = route.page === "learn";
-  const hasWordRef = useRef(!!word);
-  hasWordRef.current = !!word;
 
   useMountEffect(() => {
     const check = () => {
@@ -145,7 +146,7 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
   }, [focus]);
 
   useEffect(() => {
-    if (!hasWordRef.current) window.scrollTo({ top: 0 });
+    if (!currentLocation().word) window.scrollTo({ top: 0 });
   }, [route.page]);
 
   const dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
@@ -154,28 +155,36 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
     <div className={`app ${focus ? "is-focus" : ""}`}>
       {!focus && (
         <header className="topbar">
-          <a className="topbar-logo" href="#/" aria-label="Trang chủ Word Atlas">
+          <a className="topbar-logo" href="#/" aria-label="Trang chủ Tự học Tiếng Anh">
             <Logo />
           </a>
           <nav className="topnav" aria-label="Điều hướng chính">
-            {NAV.map(({ page, label }) => (
-              <a key={page} href={page === "today" ? "#/" : `#/${page}`} className={route.page === page ? "is-on" : ""} aria-current={route.page === page ? "page" : undefined}>
-                {label}
-              </a>
-            ))}
+            {NAV.map(({ page, label }) => {
+              const active = isNavActive(page, route.page);
+              return (
+                <a key={page} href={page === "today" ? "#/" : `#/${page}`} className={active ? "is-on" : ""} aria-current={active ? "page" : undefined}>
+                  {label}
+                </a>
+              );
+            })}
           </nav>
           <div className="topbar-tools">
             <button className="search-pill" onClick={() => setPalette(true)} aria-label="Tìm kiếm từ vựng">
               <Search size={17} />
-              <span>Tìm kiếm từ</span>
+              <span>Tìm từ</span>
               <kbd>⌘K</kbd>
             </button>
             <AmbiencePicker />
-            <button className="icon-btn" onClick={() => store.settings({ theme: dark ? "light" : "dark" })} aria-label={dark ? "Chuyển sang nền sáng" : "Chuyển sang nền tối"}>
-              {dark ? <Sun size={19} /> : <Moon size={19} />}
+            <button className="icon-btn" onClick={() => store.settings({ theme: dark ? "light" : "dark" })} aria-label={dark ? "Chuyển sang nền sáng" : "Chuyển sang nền tối"} title={dark ? "Nền sáng" : "Nền tối"}>
+              {dark ? <Sun size={18} /> : <Moon size={18} />}
             </button>
-            <a className="icon-btn hide-sm" href="#/about" aria-label="Giới thiệu & Mã nguồn mở" title="Giới thiệu & Mã nguồn mở">
-              <Github size={19} />
+            <a className={`utility-link ${route.page === "me" ? "is-on" : ""}`} href="#/me" aria-label="Hồ sơ & Cài đặt" title="Hồ sơ & Cài đặt" aria-current={route.page === "me" ? "page" : undefined}>
+              <User size={18} />
+              <span className="utility-text">Hồ sơ</span>
+            </a>
+            <a className={`utility-link ${route.page === "about" ? "is-on" : ""}`} href="#/about" aria-label="Phương pháp Tự học (K1)" title="Phương pháp (K1)" aria-current={route.page === "about" ? "page" : undefined}>
+              <GraduationCap size={18} />
+              <span className="utility-text">Phương pháp</span>
             </a>
           </div>
         </header>
@@ -185,7 +194,7 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
         {updateInfo && (
           <div className="update-banner" role="status">
             <span>
-              Đã có phiên bản mới ({updateInfo.buildId.slice(0, 10)}). Cập nhật ngay để dùng tính năng mới mà vẫn giữ nguyên tiến độ.
+              Đã có bản cập nhật mới ({updateInfo.buildId.slice(0, 10)}). Cập nhật ngay vẫn giữ nguyên toàn bộ tiến độ.
             </span>
             <button
               type="button"
@@ -208,24 +217,28 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
       {!focus && (
         <footer className="footer">
           <Logo compact />
-          <p>
-            Mỗi từ một bức tranh, thắp sáng IELTS · Miễn phí & Mã nguồn mở ·{" "}
+          <div className="footer-links">
+            <span>Chạy cục bộ offline · Mã nguồn mở MIT &amp; CC BY 4.0</span>
+            <a href="#/about">Phương pháp (K1)</a>
+            <a href="#/me">Hồ sơ &amp; Cài đặt</a>
             <a href={REPO_URL} target="_blank" rel="noreferrer">
               GitHub
-            </a>{" "}
-            · <a href="#/about">Giới thiệu</a>
-          </p>
+            </a>
+          </div>
         </footer>
       )}
 
       {!focus && (
         <nav className="tabbar" aria-label="Điều hướng chính">
-          {NAV.map(({ page, label, icon: Icon }) => (
-            <a key={page} href={page === "today" ? "#/" : `#/${page}`} className={route.page === page ? "is-on" : ""} aria-current={route.page === page ? "page" : undefined}>
-              <Icon size={22} strokeWidth={route.page === page ? 2.1 : 1.7} />
-              <span>{label}</span>
-            </a>
-          ))}
+          {NAV.map(({ page, label, icon: Icon }) => {
+            const active = isNavActive(page, route.page);
+            return (
+              <a key={page} href={page === "today" ? "#/" : `#/${page}`} className={active ? "is-on" : ""} aria-current={active ? "page" : undefined}>
+                <Icon size={20} strokeWidth={active ? 2.1 : 1.7} />
+                <span>{label}</span>
+              </a>
+            );
+          })}
         </nav>
       )}
 
@@ -255,7 +268,8 @@ function WordSheet({ id }: { id: string }) {
   );
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).tagName === "INPUT") return;
+      const tag = (e.target as HTMLElement).tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (e.key === "ArrowLeft") neighbor(-1);
       if (e.key === "ArrowRight") neighbor(1);
     };

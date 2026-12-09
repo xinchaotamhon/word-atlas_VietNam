@@ -1,0 +1,843 @@
+{
+  "version": 1,
+  "description": "Positive (17 frames + inflections + collocations) and hard-negative evaluation cases for offline sentenceBuilder.",
+  "cases": [
+    {
+      "id": "pos-01-wh_question",
+      "kind": "positive",
+      "frameId": "wh_question",
+      "sentence": "Why do students visit the public library every weekend?",
+      "newWords": [
+        {
+          "id": "library",
+          "word": "library",
+          "family": ["librarian"],
+          "collocations": [{ "en": "public library", "vi": "thư viện công cộng" }]
+        }
+      ],
+      "oldWords": [
+        { "id": "visit", "word": "visit", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true,
+        "collocationsUsed": ["public library"]
+      }
+    },
+    {
+      "id": "pos-02-yesno_question",
+      "kind": "positive",
+      "frameId": "yesno_question",
+      "sentence": "Did you borrow three interesting books from the library yesterday?",
+      "newWords": [
+        { "id": "borrow", "word": "borrow", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true
+      }
+    },
+    {
+      "id": "pos-03-modal_question",
+      "kind": "positive",
+      "frameId": "modal_question",
+      "sentence": "Could you lend me a library card for this afternoon?",
+      "newWords": [
+        {
+          "id": "library",
+          "word": "library",
+          "family": [],
+          "collocations": [{ "en": "library card", "vi": "thẻ thư viện" }]
+        }
+      ],
+      "oldWords": [
+        { "id": "lend", "word": "lend", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true,
+        "collocationsUsed": ["library card"]
+      }
+    },
+    {
+      "id": "pos-04-conditional",
+      "kind": "positive",
+      "frameId": "conditional",
+      "sentence": "If the library stays open late, students will study there.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "study", "word": "study", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true
+      }
+    },
+    {
+      "id": "pos-05-concession",
+      "kind": "positive",
+      "frameId": "concession",
+      "sentence": "Although the weather was cold, we visited the library together.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "visit", "word": "visit", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true
+      }
+    },
+    {
+      "id": "pos-06-cause_purpose",
+      "kind": "positive",
+      "frameId": "cause_purpose",
+      "sentence": "I go to the library early because I need a quiet place.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "need", "word": "need", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true
+      }
+    },
+    {
+      "id": "pos-07-time_clause",
+      "kind": "positive",
+      "frameId": "time_clause",
+      "sentence": "When I arrived at the library, I borrowed two books.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "borrow", "word": "borrow", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true
+      }
+    },
+    {
+      "id": "pos-08-relative-family",
+      "kind": "positive",
+      "frameId": "relative",
+      "sentence": "The librarian who works here recommends helpful books every week.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": ["librarian"], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "recommend", "word": "recommend", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true
+      }
+    },
+    {
+      "id": "pos-09-there_be",
+      "kind": "positive",
+      "frameId": "there_be",
+      "sentence": "There are thousands of useful books in the city library.",
+      "newWords": [
+        { "id": "use", "word": "use", "family": ["useful"], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true
+      }
+    },
+    {
+      "id": "pos-10-passive",
+      "kind": "positive",
+      "frameId": "passive",
+      "sentence": "The old library building was renovated by local workers yesterday.",
+      "newWords": [
+        { "id": "work", "word": "work", "family": ["worker"], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true
+      }
+    },
+    {
+      "id": "pos-11-perfect",
+      "kind": "positive",
+      "frameId": "perfect",
+      "sentence": "She has borrowed five English novels from this library recently.",
+      "newWords": [
+        { "id": "borrow", "word": "borrow", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true
+      }
+    },
+    {
+      "id": "pos-12-continuous",
+      "kind": "positive",
+      "frameId": "continuous",
+      "sentence": "Students are preparing for their upcoming exams in the library now.",
+      "newWords": [
+        { "id": "prepare", "word": "prepare", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true
+      }
+    },
+    {
+      "id": "pos-13-future_modal",
+      "kind": "positive",
+      "frameId": "future_modal",
+      "sentence": "Our neighborhood will build a modern public library next year.",
+      "newWords": [
+        {
+          "id": "library",
+          "word": "library",
+          "family": [],
+          "collocations": [{ "en": "public library", "vi": "thư viện công cộng" }]
+        }
+      ],
+      "oldWords": [
+        { "id": "build", "word": "build", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true,
+        "collocationsUsed": ["public library"]
+      }
+    },
+    {
+      "id": "pos-14-comparative-irregular",
+      "kind": "positive",
+      "frameId": "comparative",
+      "sentence": "Reading in a quiet library is better than studying at home.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "good", "word": "good", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true
+      }
+    },
+    {
+      "id": "pos-15-imperative",
+      "kind": "positive",
+      "frameId": "imperative",
+      "sentence": "Please remember to bring your library card tomorrow morning.",
+      "newWords": [
+        {
+          "id": "library",
+          "word": "library",
+          "family": [],
+          "collocations": [{ "en": "library card", "vi": "thẻ thư viện" }]
+        }
+      ],
+      "oldWords": [
+        { "id": "remember", "word": "remember", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true,
+        "collocationsUsed": ["library card"]
+      }
+    },
+    {
+      "id": "pos-16-past_simple-irregular",
+      "kind": "positive",
+      "frameId": "past_simple",
+      "sentence": "I went to the public library after school yesterday.",
+      "newWords": [
+        {
+          "id": "library",
+          "word": "library",
+          "family": [],
+          "collocations": [{ "en": "public library", "vi": "thư viện công cộng" }]
+        }
+      ],
+      "oldWords": [
+        { "id": "go", "word": "go", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true,
+        "collocationsUsed": ["public library"]
+      }
+    },
+    {
+      "id": "pos-17-present_simple",
+      "kind": "positive",
+      "frameId": "present_simple",
+      "sentence": "I usually borrow books from the public library on Thursday.",
+      "newWords": [
+        { "id": "borrow", "word": "borrow", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true
+      }
+    },
+    {
+      "id": "pos-18-collocation-inflection",
+      "kind": "positive",
+      "frameId": "past_simple",
+      "sentence": "She made use of the digital library for her essay.",
+      "newWords": [
+        {
+          "id": "use",
+          "word": "use",
+          "family": [],
+          "collocations": [{ "en": "make use of", "vi": "tận dụng" }]
+        }
+      ],
+      "oldWords": [
+        {
+          "id": "library",
+          "word": "library",
+          "family": [],
+          "collocations": [{ "en": "digital library", "vi": "thư viện số" }]
+        }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true,
+        "collocationsUsed": ["digital library", "make use of"]
+      }
+    },
+    {
+      "id": "pos-19-going-to-future",
+      "kind": "positive",
+      "frameId": "future_modal",
+      "sentence": "I am going to borrow two books from the library tomorrow.",
+      "newWords": [
+        { "id": "borrow", "word": "borrow", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": true,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": true
+      }
+    },
+    {
+      "id": "neg-01-wrong-frame-conditional",
+      "kind": "hard_negative",
+      "frameId": "conditional",
+      "sentence": "I go to the library.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "go", "word": "go", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": false,
+        "grammarOk": false
+      }
+    },
+    {
+      "id": "neg-02-dangling-if-clause",
+      "kind": "hard_negative",
+      "frameId": "conditional",
+      "sentence": "If I go to the library today.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "go", "word": "go", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-03-fragment-modal",
+      "kind": "hard_negative",
+      "frameId": "modal_question",
+      "sentence": "could borrow",
+      "newWords": [
+        { "id": "borrow", "word": "borrow", "family": [], "collocations": [] }
+      ],
+      "oldWords": [],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": false
+      }
+    },
+    {
+      "id": "neg-04-modal-missing-subject",
+      "kind": "hard_negative",
+      "frameId": "modal_question",
+      "sentence": "Could borrow books from the library?",
+      "newWords": [
+        { "id": "borrow", "word": "borrow", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-05-missing-question-mark",
+      "kind": "hard_negative",
+      "frameId": "modal_question",
+      "sentence": "Could you lend me a library book.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "lend", "word": "lend", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": false
+      }
+    },
+    {
+      "id": "neg-06-question-on-declarative",
+      "kind": "hard_negative",
+      "frameId": "past_simple",
+      "sentence": "Did you borrow a book from the library?",
+      "newWords": [
+        { "id": "borrow", "word": "borrow", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": false
+      }
+    },
+    {
+      "id": "neg-07-uninverted-yesno",
+      "kind": "hard_negative",
+      "frameId": "yesno_question",
+      "sentence": "I borrow books from the library?",
+      "newWords": [
+        { "id": "borrow", "word": "borrow", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-08-uninverted-wh",
+      "kind": "hard_negative",
+      "frameId": "wh_question",
+      "sentence": "Where you borrow books every week?",
+      "newWords": [
+        { "id": "borrow", "word": "borrow", "family": [], "collocations": [] }
+      ],
+      "oldWords": [],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-09-verbless-wh",
+      "kind": "hard_negative",
+      "frameId": "wh_question",
+      "sentence": "Why library very quiet every Thursday?",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-10-past-pure-present",
+      "kind": "hard_negative",
+      "frameId": "past_simple",
+      "sentence": "Yesterday I go to the public library.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "go", "word": "go", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-11-past-subjectless",
+      "kind": "hard_negative",
+      "frameId": "past_simple",
+      "sentence": "Borrowed three books from the library yesterday.",
+      "newWords": [
+        { "id": "borrow", "word": "borrow", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-12-present-no-verb",
+      "kind": "hard_negative",
+      "frameId": "present_simple",
+      "sentence": "The big quiet public library near home.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-13-present-missing-be",
+      "kind": "hard_negative",
+      "frameId": "present_simple",
+      "sentence": "My brother very strong and very tall.",
+      "newWords": [
+        { "id": "strong", "word": "strong", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "tall", "word": "tall", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-14-passive-adj-trap",
+      "kind": "hard_negative",
+      "frameId": "passive",
+      "sentence": "The public library was very crowded yesterday.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-15-continuous-adj-trap",
+      "kind": "hard_negative",
+      "frameId": "continuous",
+      "sentence": "This library book is very interesting today.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-16-going-to-place-trap",
+      "kind": "hard_negative",
+      "frameId": "future_modal",
+      "sentence": "I am going to the library now.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-17-rather-than-trap",
+      "kind": "hard_negative",
+      "frameId": "comparative",
+      "sentence": "I read novels rather than short stories.",
+      "newWords": [],
+      "oldWords": [],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-18-over-there-trap",
+      "kind": "hard_negative",
+      "frameId": "there_be",
+      "sentence": "Over there is a nice public library.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-19-temporal-since-trap",
+      "kind": "hard_negative",
+      "frameId": "cause_purpose",
+      "sentence": "She has visited this library since 2020.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-20-dangling-because",
+      "kind": "hard_negative",
+      "frameId": "cause_purpose",
+      "sentence": "Because I needed a quiet public library.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-21-dangling-although",
+      "kind": "hard_negative",
+      "frameId": "concession",
+      "sentence": "Although it was raining outside this morning.",
+      "newWords": [],
+      "oldWords": [],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-22-dangling-when",
+      "kind": "hard_negative",
+      "frameId": "time_clause",
+      "sentence": "When I arrived at the library yesterday.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-23-dangling-relative",
+      "kind": "hard_negative",
+      "frameId": "relative",
+      "sentence": "The book that I want to read.",
+      "newWords": [],
+      "oldWords": [],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-24-imperative-subject-trap",
+      "kind": "hard_negative",
+      "frameId": "imperative",
+      "sentence": "Students borrow books from the public library.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "borrow", "word": "borrow", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": false,
+        "grammarOk": false,
+        "mechanicsOk": true
+      }
+    },
+    {
+      "id": "neg-25-gibberish-repeat",
+      "kind": "hard_negative",
+      "frameId": "present_simple",
+      "sentence": "test test test test test",
+      "newWords": [],
+      "oldWords": [],
+      "expect": {
+        "passed": false,
+        "mechanicsOk": false
+      }
+    },
+    {
+      "id": "neg-26-gibberish-aaa",
+      "kind": "hard_negative",
+      "frameId": "present_simple",
+      "sentence": "aaa aaa aaa aaa aaa.",
+      "newWords": [],
+      "oldWords": [],
+      "expect": {
+        "passed": false,
+        "mechanicsOk": false
+      }
+    },
+    {
+      "id": "neg-27-missing-old-word",
+      "kind": "hard_negative",
+      "frameId": "future_modal",
+      "sentence": "You can borrow books from the library.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "remember", "word": "remember", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": false,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": false,
+        "newWordsOk": true
+      }
+    },
+    {
+      "id": "neg-28-missing-new-word",
+      "kind": "hard_negative",
+      "frameId": "present_simple",
+      "sentence": "I always remember to study every evening.",
+      "newWords": [
+        { "id": "library", "word": "library", "family": [], "collocations": [] }
+      ],
+      "oldWords": [
+        { "id": "remember", "word": "remember", "family": [], "collocations": [] }
+      ],
+      "expect": {
+        "passed": false,
+        "grammarOk": true,
+        "mechanicsOk": true,
+        "oldWordsOk": true,
+        "newWordsOk": false
+      }
+    }
+  ]
+}

@@ -64,24 +64,20 @@ async function loadDailySentences(): Promise<Record<string, [string, string]>> {
   return json;
 }
 
+const ANIMAL_ICONS: Record<ArenaAnimalId, typeof Cat> = {
+  cat: Cat,
+  dog: Dog,
+  bird: Bird,
+  fish: Fish,
+  turtle: Turtle,
+  squirrel: Squirrel,
+  snail: Snail,
+  rabbit: Rabbit,
+};
+
 function AnimalBadge({ animal, name }: { animal: ArenaAnimalId; name: string }) {
   const meta = ARENA_ANIMALS.find((a) => a.id === animal) ?? ARENA_ANIMALS[0];
-  const Icon =
-    animal === "cat"
-      ? Cat
-      : animal === "dog"
-        ? Dog
-        : animal === "bird"
-          ? Bird
-          : animal === "fish"
-            ? Fish
-            : animal === "turtle"
-              ? Turtle
-              : animal === "squirrel"
-                ? Squirrel
-                : animal === "snail"
-                  ? Snail
-                  : Rabbit;
+  const Icon = ANIMAL_ICONS[animal] ?? Rabbit;
   return (
     <span className={`arena-avatar tone-${meta.tint}`}>
       <span className="arena-avatar-icon" aria-hidden="true">
@@ -135,7 +131,10 @@ export function Arena() {
   const connRef = useRef<ArenaConnection | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const phaseRef = useRef<ArenaPhase>(phase);
-  phaseRef.current = phase;
+  const updatePhase = (next: ArenaPhase) => {
+    phaseRef.current = next;
+    setPhase(next);
+  };
 
   useMountEffect(() => {
     const onHashChange = () => {
@@ -171,7 +170,7 @@ export function Arena() {
   const stopConnection = () => {
     connRef.current?.close();
     connRef.current = null;
-    setPhase("setup");
+    updatePhase("setup");
     setPeer(null);
     setPeerLeft(false);
     setStatusNote("");
@@ -207,7 +206,7 @@ export function Arena() {
     const activeRoom = matchKind === "room" ? roomCode.trim().toUpperCase() || buildRoomCode() : "";
     if (matchKind === "room" && activeRoom !== roomCode) setRoomCode(activeRoom);
 
-    setPhase("waiting");
+    updatePhase("waiting");
     setStatusNote(
       activeRoom
         ? `Đang chờ đối thủ vào phòng ${activeRoom}...`
@@ -229,7 +228,7 @@ export function Arena() {
           toast(pkt.message, "warn");
           setStatusNote(pkt.message);
           setErrorBanner({ message: pkt.message, fromP2p: activeTransport === "p2p" });
-          setPhase("setup");
+          updatePhase("setup");
           return;
         }
         if (pkt.type === "matched") {
@@ -242,7 +241,7 @@ export function Arena() {
             setCardIdx(0);
             setTypedValue("");
             setStartedAt(Date.now());
-            setPhase("playing");
+            updatePhase("playing");
             connRef.current?.send({ type: "deck", roundId: newRoundId, items });
             playCardAudio(items[0]);
             setTimeout(() => inputRef.current?.focus(), 60);
@@ -257,7 +256,7 @@ export function Arena() {
           setCardIdx(0);
           setTypedValue("");
           setStartedAt(Date.now());
-          setPhase("playing");
+          updatePhase("playing");
           playCardAudio(pkt.items[0]);
           setTimeout(() => inputRef.current?.focus(), 60);
           return;
@@ -276,7 +275,7 @@ export function Arena() {
           toast("Đối thủ đã rời trận", "warn");
           if (phaseRef.current === "waiting") {
             setStatusNote("Đối thủ đã rời trước khi trận đấu bắt đầu.");
-            setPhase("setup");
+            updatePhase("setup");
           }
         }
       },
@@ -297,7 +296,7 @@ export function Arena() {
       if (nextDone >= deck.length) {
         const finished = Date.now() - startedAt;
         setMyElapsed(finished);
-        setPhase("done");
+        updatePhase("done");
         connRef.current?.send({
           type: "progress",
           roundId,
@@ -327,12 +326,9 @@ export function Arena() {
     <div className="page arena-page">
       <header className="arena-head">
         <div>
-          <p className="eyebrow">
-            <Swords size={14} /> Đấu trường nghe - viết thời gian thực
-          </p>
-          <h1 className="display">Nghe nhanh, gõ chuẩn cùng bạn.</h1>
+          <h1 className="display">Đấu trường nghe - viết</h1>
           <p className="lede">
-            Chọn chủ đề, nhận {ARENA_ROUND_SIZE} thẻ ngẫu nhiên chỉ phát âm thanh (ẩn toàn bộ chữ), ai hoàn thành trước giành chiến thắng.
+            Chọn chủ đề và đấu trực tiếp {ARENA_ROUND_SIZE} thẻ chỉ phát âm thanh (ẩn toàn bộ chữ), ai hoàn thành trước giành chiến thắng.
           </p>
         </div>
 
@@ -379,7 +375,7 @@ export function Arena() {
           )}
 
           <div className="arena-panel">
-            <h2>1. Kênh kết nối</h2>
+            <h2>Kênh kết nối</h2>
             <div className="arena-transport-grid" role="group" aria-label="Chọn kênh kết nối đấu trường">
               <button
                 type="button"
@@ -480,7 +476,7 @@ export function Arena() {
           </div>
 
           <div className="arena-panel">
-            <h2>2. Thể thức & Chủ đề thi đấu</h2>
+            <h2>Thể thức &amp; Chủ đề thi đấu</h2>
             <div className="arena-row-group">
               <div className="segmented" role="group" aria-label="Loại thẻ đấu">
                 <button
@@ -718,7 +714,7 @@ export function Arena() {
               <div className={`arena-verdict ${won ? "is-win" : "is-lose"}`}>
                 <Trophy size={26} />
                 <div>
-                  <h2>{won ? "Chúc mừng, bạn về đích trước!" : `${peer?.name ?? "Đối thủ"} hoàn thành nhanh hơn`}</h2>
+                  <h2>{won ? "Bạn về đích trước" : `${peer?.name ?? "Đối thủ"} hoàn thành nhanh hơn`}</h2>
                   <p>
                     Thời gian của bạn: <b>{formatMs(myElapsed)}</b> · Đối thủ:{" "}
                     <b>{peerElapsed !== null ? formatMs(peerElapsed) : "Chưa xong"}</b>

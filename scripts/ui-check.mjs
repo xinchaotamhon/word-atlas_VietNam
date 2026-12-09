@@ -207,7 +207,7 @@ async function reachable(u, timeoutMs = 1500) {
 
 if (argv.includes("--serve") && !(await reachable(url))) {
   if (!fs.existsSync(path.join(root, "dist/index.html"))) {
-    console.error("[ui-check] no built app. Run: dan_chu\\ban_do_tieng_anh.cmd -Build");
+    console.error("[ui-check] no built app. Run: npm run build (or vite build)");
     process.exit(2);
   }
   server = spawn(
@@ -402,19 +402,94 @@ try {
   check(
     "Due-only review keeps card and grammar hint visible until Đóng",
     dueStayTiles === 1 &&
-      dueHintVisible &&
-      dueHintText.length > 10 &&
-      dueTilesAfterClose === 0 &&
-      dueToggleStillVisible === 1,
+    dueHintVisible &&
+    dueHintText.length > 10 &&
+    dueTilesAfterClose === 0 &&
+    dueToggleStillVisible === 1,
     `stay=${dueStayTiles}, visible=${dueHintVisible}, hint=${dueHintText.slice(0, 30)}, after=${dueTilesAfterClose}, toggle=${dueToggleStillVisible}`,
   );
 
-  // Practice sentence review also requires 6-choice grammar before moving to the next sentence
+  // Verify 3-tab CX013 shell, goal-mode persistence, and offline Grammar-Frame Sentence Drill (C-002 + C-003)
+  await navPage.goto(`${url}/#/`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector(".today-head", { timeout: 30_000 });
+  const shellAudit = await navPage.evaluate(() => {
+    const navLinks = [...document.querySelectorAll(".topnav a")].map((a) => (a.textContent || "").trim());
+    const tabLinks = [...document.querySelectorAll(".tabbar a")].map((a) => (a.textContent || "").trim());
+    const bg = getComputedStyle(document.body).backgroundColor;
+    const themeAttr = document.documentElement.getAttribute("data-theme");
+    const svgPaths = document.querySelectorAll(".topbar svg.mark path").length;
+    const slopCount = document.querySelectorAll(".eyebrow, .galaxy-panel, .topics-panel, .path-panel, img[src*='hero.webp']").length;
+    return { navLinks, tabLinks, bg, themeAttr, svgPaths, slopCount };
+  });
+  check(
+    "3-tab CX013 daylight shell renders with 0 upstream Galaxy/Topics/hero slop",
+    shellAudit.navLinks.length === 3 &&
+    shellAudit.navLinks[0] === "Hôm nay & Luyện câu" &&
+    shellAudit.navLinks[1] === "Từ điển" &&
+    shellAudit.navLinks[2] === "Đấu trường" &&
+    shellAudit.tabLinks.length === 3 &&
+    shellAudit.themeAttr === "light" &&
+    shellAudit.svgPaths >= 1 &&
+    shellAudit.slopCount === 0,
+    JSON.stringify(shellAudit),
+  );
+
+  await navPage.locator('.goal-toggle button', { hasText: "Thời gian" }).click();
+  await navPage.waitForTimeout(350);
+  const ringTimeBefore = ((await navPage.locator(".goal-ring-row small").first().textContent()) || "").trim();
+  await navPage.reload({ waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector(".goal-ring-row", { timeout: 30_000 });
+  const ringTimeAfter = ((await navPage.locator(".goal-ring-row small").first().textContent()) || "").trim();
+  check("Dual goal mode (Thời gian) updates ring and persists across reload", ringTimeBefore.includes("phút") && ringTimeAfter.includes("phút"), `${ringTimeBefore} -> ${ringTimeAfter}`);
+  await navPage.locator('.goal-toggle button', { hasText: "Số từ" }).click();
+  await navPage.waitForTimeout(550);
+
+  // Seed deterministic learned FSRS word (`visit`) after goal-toggle flush completes, then reload before #/practice
+  await navPage.evaluate(() => {
+    for (const lsName of Object.keys(localStorage)) {
+      if (lsName.startsWith("word-atlas:v2:")) {
+        const parsed = JSON.parse(localStorage.getItem(lsName) || "{}");
+        parsed.cards = {
+          visit: { due: Date.now() - 10_000, s: 2, d: 5, el: 0, sd: 1, ls: 0, reps: 1, lapses: 0, st: 2, seen: Date.now() - 86_400_000 },
+        };
+        parsed.atlasMemory = {};
+        localStorage.setItem(lsName, JSON.stringify(parsed));
+      }
+    }
+  });
   await navPage.goto(`${url}/#/practice`, { waitUntil: "domcontentloaded", timeout: 60_000 });
-  await navPage.waitForSelector(".mode-card", { timeout: 30_000 });
+  await navPage.reload({ waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector('select[aria-label="Chọn khung ngữ pháp"]', { timeout: 30_000 });
+  await navPage.selectOption('select[aria-label="Chọn khung ngữ pháp"]', "conditional");
+  await navPage.waitForSelector(".sd-cue-new strong", { timeout: 15_000 });
+  const newTargetWords = await navPage.locator(".sd-cue-new strong[lang='en']").allTextContents();
+  const oldCueInitial = ((await navPage.locator(".sd-cue-old").first().textContent()) || "").toLowerCase();
+  const hasVisibleOldSpoiler = /\bvisit\b/i.test(oldCueInitial) || (await navPage.locator(".sd-cue-old strong[lang='en']").count()) > 0;
+  await navPage.locator("textarea.sd-input").fill("I go to the library.");
+  await navPage.locator("button", { hasText: "Kiểm tra cấu trúc & từ" }).click();
+  await navPage.waitForSelector(".sd-verdict", { timeout: 10_000 });
+  const hardNegVerdict = (await navPage.locator(".sd-verdict").first().textContent()) || "";
+  const validSentence = `If I visit the ${newTargetWords.join(" and ") || "book"} tomorrow, I will speak English clearly.`;
+  await navPage.locator("textarea.sd-input").fill(validSentence);
+  await navPage.locator("button", { hasText: "Kiểm tra cấu trúc & từ" }).click();
+  await navPage.waitForSelector(".sd-verdict", { timeout: 10_000 });
+  const passVerdict = (await navPage.locator(".sd-verdict").first().textContent()) || "";
+  check(
+    "Grammar-Frame SentenceDrill hides old word spoiler, rejects hard negative, and passes valid recall",
+    !hasVisibleOldSpoiler &&
+    !oldCueInitial.includes("chưa có từ đã học") &&
+    newTargetWords.length >= 1 &&
+    hardNegVerdict.includes("Cần chỉnh lại") &&
+    hardNegVerdict.includes("Khung ngữ pháp: Chưa khớp") &&
+    passVerdict.includes("Đạt yêu cầu") &&
+    passVerdict.includes("Khung ngữ pháp: Đúng khung"),
+    JSON.stringify({ newTargetWords, oldCueInitial: oldCueInitial.slice(0, 80), hasVisibleOldSpoiler, hnOk: hardNegVerdict.includes("Chưa khớp"), passOk: passVerdict.includes("Đạt yêu cầu"), passTail: passVerdict.slice(0, 120) }),
+  );
+
+  // Practice sentence review also requires 6-choice grammar before moving to the next sentence
   await navPage.locator(".mode-card", { hasText: "Câu ví dụ" }).click();
   await navPage.locator(".segmented-wide button", { hasText: "Lộ trình học" }).click();
-  await navPage.locator(".practice button.btn-primary").first().click();
+  await navPage.locator(".practice-grid button.btn-primary").first().click();
   await navPage.waitForSelector(".typing-text", { timeout: 15_000 });
   const practiceTarget = ((await navPage.locator(".typing-text").first().textContent()) || "").trim();
   await navPage.locator("input.typing-input").first().fill(practiceTarget);

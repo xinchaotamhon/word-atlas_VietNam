@@ -1,1 +1,23 @@
-{"name":"词光 Word Atlas","short_name":"词光","description":"一词一画，点亮雅思","start_url":"./","display":"standalone","background_color":"#F3ECDF","theme_color":"#F3ECDF","icons":[{"src":"favicon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
+{
+  "name": "Tự học Tiếng Anh · Word Atlas",
+  "short_name": "Tự học EN",
+  "description": "Mỗi từ một ngữ cảnh, ghép câu bật phản xạ — 7.298 từ vựng, FSRS và 17 khung ngữ pháp luyện đặt câu.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F4F0E7",
+  "theme_color": "#F4F0E7",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -85,6 +85,7 @@ function localMedia(
   }
 }
 const BUILD_ID = new Date().toISOString().replace(/[:.]/g, "-");
+const fastBuild = process.env.ATLAS_FAST_BUILD === "1";
 
 export default defineConfig({
   // Deploy under a sub-path with ATLAS_BASE=/words/ npm run build
@@ -117,5 +118,9 @@ export default defineConfig({
   ],
   server: { port: 5188, strictPort: true },
   preview: { port: 5188, strictPort: true },
-  build: { chunkSizeWarningLimit: 600 },
+  build: {
+    chunkSizeWarningLimit: 600,
+    emptyOutDir: !fastBuild,
+    copyPublicDir: !fastBuild,
+  },
 });

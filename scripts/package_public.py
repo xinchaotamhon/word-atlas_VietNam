@@ -51,6 +51,8 @@ def allowed(rel: Path) -> bool:
         return name in TOP
     if p[0] == "src":
         return rel.suffix in {".ts", ".tsx", ".css", ".svg"}
+    if p[0] == "tests":
+        return rel.suffix in {".json", ".ts", ".mjs"}
     if p[0] == "arena-worker":
         return name in {"arena-worker/README.md", "arena-worker/wrangler.toml", "arena-worker/src/index.js"}
     if p[0] == "scripts":

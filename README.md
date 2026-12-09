@@ -2,11 +2,11 @@
 
 <a href="https://xinchaotamhon.github.io/word-atlas_VietNam/"><img src="docs/assets/cover-v2.jpg" alt="Word Atlas (Bản đồ từ vựng) — Mỗi từ một bức tranh, thắp sáng IELTS" width="100%"></a>
 
-# Word Atlas · Bản đồ từ vựng IELTS (Phiên bản Tiếng Việt)
+# Tự học Tiếng Anh · Word Atlas (IELTS & Giao tiếp Offline)
 
-**Biến từ vựng thành hình ảnh, biến việc ôn tập thành hành trình khám phá các vì sao.**
+**Mỗi từ một ngữ cảnh, ghép câu bật phản xạ — 100% thuần offline, không tài khoản, không API key chia sẻ.**
 
-7.298 mục từ IELTS · Tranh minh họa độc bản · Phát âm chuẩn Anh/Mỹ · Thuật toán ghi nhớ FSRS · Giao diện Tiếng Việt · Tối ưu hiệu năng
+7.298 mục từ IELTS · Tranh minh họa & 24.722 cụm collocation · Phát âm Anh/Mỹ · Đặt câu theo 17 khung ngữ pháp (xem từ mới, tự nhớ từ cũ) · Mục tiêu theo số từ hoặc thời gian · FSRS & Đấu trường 2 người
 
 [![Trải nghiệm trực tuyến](https://img.shields.io/badge/Trải_nghiệm-Word_Atlas_Online-10B981?style=flat-square&logo=githubpages)](https://xinchaotamhon.github.io/word-atlas_VietNam/)
 [![Mã nguồn: MIT](https://img.shields.io/badge/Code-MIT-17283B?style=flat-square)](LICENSE)
@@ -68,19 +68,25 @@ Dưới đây là bảng tổng hợp các điểm cải tiến và tính năng 
 Ứng dụng chạy hoàn toàn offline trên máy tính cá nhân hoặc có thể trải nghiệm trực tiếp tại [GitHub Pages](https://xinchaotamhon.github.io/word-atlas_VietNam/).
 
 ### Bước 1: Chuẩn bị môi trường
+
 Hãy đảm bảo máy tính của bạn đã cài đặt:
+
 1. **Node.js** (Phiên bản 20 trở lên): Tải bản LTS tại [nodejs.org](https://nodejs.org/).
 2. **Git**: Tải tại [git-scm.com](https://git-scm.com/) (nếu dùng dòng lệnh `git clone`).
 
 ### Bước 2: Tải mã nguồn về máy
+
 Mở Terminal / PowerShell hoặc Command Prompt và chạy lệnh:
+
 ```bash
 git clone https://github.com/xinchaotamhon/word-atlas_VietNam.git
 cd word-atlas_VietNam
 ```
+
 *(Nếu không quen dùng Git, bạn có thể nhấn nút xanh **Code** -> **Download ZIP** ở góc trên trang GitHub này rồi giải nén thư mục).*
 
 ### Bước 3: Cài đặt thư viện phụ thuộc
+
 Khuyên dùng trình quản lý gói **pnpm** (nhanh và tiết kiệm bộ nhớ) hoặc **npm**:
 
 ```bash
@@ -90,26 +96,36 @@ npm install -g pnpm
 # Cài đặt các thư viện cần thiết
 pnpm install
 ```
+
 *(Nếu muốn dùng npm truyền thống: chỉ cần chạy lệnh `npm install`)*.
 
 ### Bước 4: Khởi chạy ứng dụng
 
 #### 👉 Cách 1: Nhanh nhất (Dành cho Windows)
+
 Vào thư mục dự án và **nhấp đúp chuột vào file `run.cmd`**. Trình duyệt sẽ tự động mở trang web tại địa chỉ `http://localhost:5188`.
 
 #### 👉 Cách 2: Dùng dòng lệnh (Terminal / macOS / Linux)
+
 Chạy lệnh sau:
+
 ```bash
 pnpm run dev
 # hoặc: npm run dev
 ```
+
 Sau đó mở trình duyệt web và truy cập địa chỉ: **`http://localhost:5188`**.
 
 ---
 
-## 📖 Các tính năng chính trong Word Atlas
+## 📖 Các tính năng chính trong Tự học Tiếng Anh · Word Atlas
 
-- **Bản đồ sao từ vựng 3D (Galaxy View):** 7.298 từ vựng được phân bổ theo 19 chủ đề lớn trong một vũ trụ sao 3D tương tác (WebGL2). Mỗi từ học xong là một vì sao tỏa sáng.
+- **Giao diện 3 mục trọng tâm (`Hôm nay & Luyện câu` | `Từ điển` | `Đấu trường`):** Tinh gọn phần trang trí thừa để tập trung tối đa vào nhịp học hằng ngày, tra cứu/ôn thẻ 2 cột (`workbench`), và đấu trường phản xạ 2 người.
+- **Luyện đặt câu theo 17 khung ngữ pháp (`Đặt câu theo khung` — 100% offline):**
+  - Chọn ngẫu nhiên hoặc chỉ định 1 trong 17 khung ngữ pháp thực tế (`Đề nghị / Hỏi Modal`, `Câu điều kiện`, `Nguyên nhân / Kết quả`,...) kèm câu hỏi gợi ý giao tiếp/IELTS.
+  - **Từ mới được xem** kèm IPA, phát âm và cụm `col` / họ từ `fam` sẵn có; **từ cũ đã học bị ẩn hoàn toàn mặt chữ** để buộc tự truy hồi từ trí nhớ trước khi lật đáp án.
+  - Tự chấm thuần offline trong trình duyệt qua 4 trục: đúng khung ngữ pháp, dùng đúng từ cũ/từ mới (hỗ trợ biến thể hình thái), dùng cụm `col`, và độ dài/dấu câu chuẩn (kèm nghe lại câu tự đặt bằng giọng thiết bị).
+- **Mục tiêu ngày linh hoạt theo Số từ hoặc Thời gian:** Tự chọn luyện theo số từ mới (`5–30` từ/ngày + FSRS đến hạn) hoặc thời lượng thực tế (`15–60` phút/ngày).
 - **Phương pháp học trực quan đa giác quan:**
   - *Thị giác:* Mỗi từ có một bức tranh minh họa câu chuyện trong ví dụ đầu tiên.
   - *Thính giác:* **Tự động phát âm thanh chuẩn Anh (UK) khi mở từ hoặc hé lộ 1s**, hỗ trợ chuyển đổi giữa hai giọng đọc chuẩn Anh (Alice) và Mỹ (Sarah) cùng 6 âm thanh nền tự nhiên giúp tập trung (mưa rơi, thư viện, quán cà phê, rừng cây,...). Tự động hạ âm lượng nhạc nền (audio ducking) khi phát âm từ vựng.
@@ -138,7 +154,9 @@ pnpm run build
 ```
 
 ### 🤖 Dành cho AI Agent & Lập trình viên tiếp quản
+
 Vui lòng xem chi tiết tại [AGENTS.md](AGENTS.md) để nắm các quy chuẩn cốt lõi:
+
 - **Quy ước đánh số Cache-Busting (`?v=N`):** Luôn dùng số nguyên tăng dần (`?v=6`, `?v=7`, `?v=8`,...), không dùng chuỗi chữ.
 - **Cơ chế Active Recall & Audio:** Kiến trúc hé lộ 1s kèm âm thanh UK và phiên âm quốc tế.
 - **Tương thích WebKit / Safari iOS:** Tuyệt đối không dùng regex lookbehind và service worker reload loop.
