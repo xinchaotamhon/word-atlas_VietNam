@@ -1,6 +1,6 @@
 {
-"files": 37774,
-"bytes": 787140703,
+"files": 37793,
+"bytes": 787453533,
 "items": [
 {
 "path": ".github/ISSUE_TEMPLATE/bug-report.md",
@@ -168,19 +168,109 @@
 "sha256": "219709c260acc2f120a21fa0721df478e3427856dbc81cdcaf8f8407930d8612"
 },
 {
+"path": "khung/fonts/inter-400.ttf",
+"bytes": 37656,
+"sha256": "690fdd1f9c3ac5bfec9ad9d71254f34344f3ab9508d11422ba3daac2043ef359"
+},
+{
+"path": "khung/fonts/inter-500.ttf",
+"bytes": 38276,
+"sha256": "29ccffa94f519b0313f1191ad6606c97470b5eb090b717c75ced38a53e79907d"
+},
+{
+"path": "khung/fonts/inter-600.ttf",
+"bytes": 38312,
+"sha256": "b0985f7d65a5f7d7f29a4642cb38c62ea30d1f641b5c9dc394876b5b7c7d257c"
+},
+{
+"path": "khung/fonts/mono-400.ttf",
+"bytes": 51160,
+"sha256": "0ef60de1a8cfe69684ad11aa810ba4d03b5fb63f60db8eb66b752d4588acd280"
+},
+{
+"path": "khung/fonts/serif-400.ttf",
+"bytes": 36004,
+"sha256": "53421300cce106ee10dc6f3bb5b2938f42f130fb0b63222a456b6bd2543cf562"
+},
+{
+"path": "khung/fonts/serif-600.ttf",
+"bytes": 36788,
+"sha256": "afa72a39a21138b38aefa35aaf98eaed0ae72dc58e415f904e7ad115fecc513e"
+},
+{
+"path": "khung/fonts/serif-700.ttf",
+"bytes": 36568,
+"sha256": "13cdd1ef9ae1d082a5ccd44b44b5c99266afa205a0bfdbcaba1b14a38913c7d1"
+},
+{
+"path": "khung/icons/book-open.svg",
+"bytes": 433,
+"sha256": "a790aaa326dbf7190b286aaaaf57877b538b4a24954d5a4c326f1fafa4830b71"
+},
+{
+"path": "khung/icons/check.svg",
+"bytes": 270,
+"sha256": "351c5981083e003bd4fd834d5e9f69560c7d6931c4a63d059419f0e9d0eb19e4"
+},
+{
+"path": "khung/icons/eye.svg",
+"bytes": 387,
+"sha256": "3c028090523d3c486789ece5c6605fa14acd24c2377b3f52231a68d1f5ca2fd8"
+},
+{
+"path": "khung/icons/mic.svg",
+"bytes": 351,
+"sha256": "7b37ff7522992edbec919cdae6ffce087b14851bb397734b789b8118905da0d1"
+},
+{
+"path": "khung/icons/refresh-cw.svg",
+"bytes": 422,
+"sha256": "d7401ba94024f4001130a9273308d528ad786030a937d90582b2b2526afb8d04"
+},
+{
+"path": "khung/icons/volume-2.svg",
+"bytes": 506,
+"sha256": "e83ab3cb240cce82d698ee64e41dc2a1b43852263cffbd895d9014dd4c6c1e5c"
+},
+{
+"path": "khung/icons.json",
+"bytes": 2650,
+"sha256": "2797190b0f3a357f93a05eb5c6b510aee95b47afa391da625a8e6a6a1984e47d"
+},
+{
+"path": "khung/khung-fonts.css",
+"bytes": 1293,
+"sha256": "6e3b574e3effba20b647dde69ed13f6e553d33f85287a842326ab9e324db831e"
+},
+{
+"path": "khung/khung-manifest.json",
+"bytes": 1995,
+"sha256": "39a8a2fd62963f51625c646d55e688bc373f4b183361422103ec59f42b31bc8f"
+},
+{
+"path": "khung/khung-theme.css",
+"bytes": 2839,
+"sha256": "63eb3dfc5bcb8b6909e4e529e463c53c72c5dc7f69fbf2dce6cd6f4cce32d510"
+},
+{
+"path": "khung/NOTICE-KHUNG-GIAO-DIEN.txt",
+"bytes": 568,
+"sha256": "f03353cbaef277201c94931e24c905eba59c33ef59e00bd486bfe30d4ace8228"
+},
+{
 "path": "LICENSE",
 "bytes": 1324,
 "sha256": "9945a705584949fc2a205b9002747bb149a1985f13ef0c93b3d90882f2d96b12"
 },
 {
 "path": "package-lock.json",
-"bytes": 82450,
-"sha256": "f6af1072c7784bf2531ccfe200da12cb4d4eb2cdb6d76c4b894928520af2c1f6"
+"bytes": 80010,
+"sha256": "b94519eba93f82222563e3c2870fb004ebaf4bd02f73848f21ee9bcd0608190a"
 },
 {
 "path": "package.json",
-"bytes": 1366,
-"sha256": "114016a86d535d68d559c4707038b7cd316426ba0da78d1d1cae04e213b51047"
+"bytes": 1328,
+"sha256": "58cb8f22ec2bbc2abb4ee66c99af08ff65e940f8fbd5cc9fc5917732e608e79d"
 },
 {
 "path": "pnpm-lock.yaml",
@@ -188269,13 +188359,13 @@
 },
 {
 "path": "public/favicon.svg",
-"bytes": 17390,
-"sha256": "ecdfa744a14432e4d429dc73db04e5cb38098ae67e96b6c7f9ae226d17a59298"
+"bytes": 27030,
+"sha256": "f161d1b8f2b39a0033b70926e09d8ff334c512bb6b78cbed673cf184f2d1cc6a"
 },
 {
 "path": "public/icon-512.png",
-"bytes": 16874,
-"sha256": "93ea7ea10844797b0eb0e970495211d31d898c6cce66c41a5fa24b1b141bae78"
+"bytes": 24512,
+"sha256": "48e9279e3340d9ca85cf1ae052187b1b4f4ca4a6b288c1c7b138c678c1d9a8e2"
 },
 {
 "path": "public/manifest.webmanifest",
@@ -188479,23 +188569,23 @@
 },
 {
 "path": "scripts/check-atlas.mjs",
-"bytes": 5934,
-"sha256": "1442890c0c987b408a716093b29fcfc526bb443fb97e634bfc595165ff8cc5e4"
+"bytes": 5844,
+"sha256": "bbcdcea2b94e04fcf7c0cf0f82209a4acad99f816b785815102485f165f8ba71"
 },
 {
 "path": "scripts/package_public.py",
-"bytes": 9207,
-"sha256": "1b51dbddad01621ab7f502a4590d70f1939eba43de0395ecc9a9cb2a6d13468e"
+"bytes": 9412,
+"sha256": "99673278388a1501e64bebfea500475eb95501db539d2eaa61085b4395bd9423"
 },
 {
 "path": "scripts/record-demo.mjs",
-"bytes": 6050,
-"sha256": "c7cf68139f4df7c26dcb29935448b82f9e4a64e940fbdb38adf197960434dac9"
+"bytes": 5915,
+"sha256": "d0556854d310a3d14232f4bc2a92d45af04a6a1fc69ccef1366774806b5a0adf"
 },
 {
 "path": "scripts/render-cards.mjs",
-"bytes": 8213,
-"sha256": "fac3529c6f6926e08c016c031ced0944168a6d8ce4ccc6a7502ca8cc93acd788"
+"bytes": 8086,
+"sha256": "820c3b83c101cb43f788bdbc96b2b5e10cee70fa81537976e1cc3e1cc3fc5e51"
 },
 {
 "path": "scripts/ui-check.mjs",
@@ -188774,8 +188864,8 @@
 },
 {
 "path": "src/styles/tu-hoc.css",
-"bytes": 17185,
-"sha256": "5f08ae7800624d283b8074a0280ee32784da664e49c24ace5b726e64df114038"
+"bytes": 17032,
+"sha256": "9abdc163c70c8f5ed8c7b442b64a12860214842d8ed69b55eccee329d8ae9d2e"
 },
 {
 "path": "src/ui/Ambience.tsx",
@@ -188794,8 +188884,8 @@
 },
 {
 "path": "src/ui/Logo.tsx",
-"bytes": 17625,
-"sha256": "8bb4e57e57d7612cc8d28f5b4bd8d944c6f6006d00f92e28dacc35897cae103e"
+"bytes": 27441,
+"sha256": "0b6a0a62edfcd12e28c9455856352528d296167912ff28df2d4dccaffcd39426"
 },
 {
 "path": "src/ui/Palette.tsx",
@@ -188863,14 +188953,19 @@
 "sha256": "b15425695828a0680b3bffd5f7929d2312e96597b420d24a141c34e0ab5ce0b5"
 },
 {
+"path": "THIRD_PARTY_NOTICES.md",
+"bytes": 1927,
+"sha256": "f2c6e3545c129ebb8e75c8aedfaa950cb22f7ae93bf9b6c4794472641580919d"
+},
+{
 "path": "tsconfig.json",
-"bytes": 502,
-"sha256": "c6cdb4f0141a835b1c27e77e1fc56a298028d0e3a4fc1b896f61503b1c2e56b4"
+"bytes": 483,
+"sha256": "fe4ba23075674495119b0ffacde7119720417747b666640674e2ef4334091a02"
 },
 {
 "path": "vite.config.ts",
-"bytes": 3751,
-"sha256": "2c3107467eef610f744ff95a8f533cb3d2c5b005c449c1350530180a585a5c05"
+"bytes": 3879,
+"sha256": "c6b35296be22fd06d2e97e64001c0e96111092b8c33cea70139f02b0873f8c08"
 }
 ]
 }

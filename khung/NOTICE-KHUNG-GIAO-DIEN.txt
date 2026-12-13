@@ -1,0 +1,12 @@
+THIRD-PARTY NOTICES — PORTABLE KHUNG-GIAO-DIEN UI KIT
+======================================================
+
+1. Typography (SIL Open Font License 1.1)
+   - Inter (R3Inter): Copyright The Inter Project Authors
+   - Source Serif 4 (R3Serif): Copyright Adobe Systems Incorporated
+   - JetBrains Mono (R3Mono): Copyright JetBrains s.r.o.
+   Subsets exported for compact offline rendering under SIL OFL 1.1.
+
+2. Iconography (ISC License)
+   - Lucide Icons: Copyright Lucide Contributors
+   Permission to use, copy, modify, and/or distribute for any purpose with notice.

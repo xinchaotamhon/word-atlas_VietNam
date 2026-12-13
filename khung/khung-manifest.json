@@ -1,0 +1,41 @@
+{
+  "schema": "khung-giao-dien/v1",
+  "archetype": "calm-companion",
+  "anchor_id": "CX008-CLAUDE-LAB",
+  "anchor_elo": 1246.0,
+  "fonts": [
+    "R3Inter",
+    "R3Serif",
+    "R3Mono"
+  ],
+  "embed_fonts": false,
+  "icons": [
+    "book-open",
+    "check",
+    "eye",
+    "mic",
+    "refresh-cw",
+    "volume-2"
+  ],
+  "exported_at": "2026-12-10T16:07:37Z",
+  "zero_workspace_paths": true,
+  "files": {
+    "NOTICE-KHUNG-GIAO-DIEN.txt": "f03353cbaef277201c94931e24c905eba59c33ef59e00bd486bfe30d4ace8228",
+    "fonts/inter-400.ttf": "690fdd1f9c3ac5bfec9ad9d71254f34344f3ab9508d11422ba3daac2043ef359",
+    "fonts/inter-500.ttf": "29ccffa94f519b0313f1191ad6606c97470b5eb090b717c75ced38a53e79907d",
+    "fonts/inter-600.ttf": "b0985f7d65a5f7d7f29a4642cb38c62ea30d1f641b5c9dc394876b5b7c7d257c",
+    "fonts/mono-400.ttf": "0ef60de1a8cfe69684ad11aa810ba4d03b5fb63f60db8eb66b752d4588acd280",
+    "fonts/serif-400.ttf": "53421300cce106ee10dc6f3bb5b2938f42f130fb0b63222a456b6bd2543cf562",
+    "fonts/serif-600.ttf": "afa72a39a21138b38aefa35aaf98eaed0ae72dc58e415f904e7ad115fecc513e",
+    "fonts/serif-700.ttf": "13cdd1ef9ae1d082a5ccd44b44b5c99266afa205a0bfdbcaba1b14a38913c7d1",
+    "icons.json": "2797190b0f3a357f93a05eb5c6b510aee95b47afa391da625a8e6a6a1984e47d",
+    "icons/book-open.svg": "a790aaa326dbf7190b286aaaaf57877b538b4a24954d5a4c326f1fafa4830b71",
+    "icons/check.svg": "351c5981083e003bd4fd834d5e9f69560c7d6931c4a63d059419f0e9d0eb19e4",
+    "icons/eye.svg": "3c028090523d3c486789ece5c6605fa14acd24c2377b3f52231a68d1f5ca2fd8",
+    "icons/mic.svg": "7b37ff7522992edbec919cdae6ffce087b14851bb397734b789b8118905da0d1",
+    "icons/refresh-cw.svg": "d7401ba94024f4001130a9273308d528ad786030a937d90582b2b2526afb8d04",
+    "icons/volume-2.svg": "e83ab3cb240cce82d698ee64e41dc2a1b43852263cffbd895d9014dd4c6c1e5c",
+    "khung-fonts.css": "6e3b574e3effba20b647dde69ed13f6e553d33f85287a842326ab9e324db831e",
+    "khung-theme.css": "63eb3dfc5bcb8b6909e4e529e463c53c72c5dc7f69fbf2dce6cd6f4cce32d510"
+  }
+}

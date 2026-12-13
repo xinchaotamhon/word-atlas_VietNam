@@ -1,0 +1,10 @@
+/* Offline subsetted SIL OFL 1.1 web fonts */
+@font-face{font-family:"R3Inter";font-weight:400;font-style:normal;font-display:swap;src:url("./fonts/inter-400.ttf") format("truetype");}
+@font-face{font-family:"R3Inter";font-weight:500;font-style:normal;font-display:swap;src:url("./fonts/inter-500.ttf") format("truetype");}
+@font-face{font-family:"R3Inter";font-weight:600;font-style:normal;font-display:swap;src:url("./fonts/inter-600.ttf") format("truetype");}
+@font-face{font-family:"R3Inter";font-weight:700;font-style:normal;font-display:swap;src:url("./fonts/inter-600.ttf") format("truetype");}
+@font-face{font-family:"R3Mono";font-weight:400;font-style:normal;font-display:swap;src:url("./fonts/mono-400.ttf") format("truetype");}
+@font-face{font-family:"R3Mono";font-weight:600;font-style:normal;font-display:swap;src:url("./fonts/mono-400.ttf") format("truetype");}
+@font-face{font-family:"R3Serif";font-weight:400;font-style:normal;font-display:swap;src:url("./fonts/serif-400.ttf") format("truetype");}
+@font-face{font-family:"R3Serif";font-weight:600;font-style:normal;font-display:swap;src:url("./fonts/serif-600.ttf") format("truetype");}
+@font-face{font-family:"R3Serif";font-weight:700;font-style:normal;font-display:swap;src:url("./fonts/serif-700.ttf") format("truetype");}

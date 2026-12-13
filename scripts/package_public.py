@@ -24,11 +24,11 @@ ROOT = Path(__file__).resolve().parents[1]
 TOP = {
     "README.md", "README.en.md", "AGENTS.md", "LICENSE", "CONTENT_LICENSE.md", "CONTRIBUTING.md", "SECURITY.md",
     ".gitignore", "package.json", "package-lock.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
-    "run.cmd", "tsconfig.json", "vite.config.ts", "index.html",
+    "run.cmd", "THIRD_PARTY_NOTICES.md", "tsconfig.json", "vite.config.ts", "index.html",
 }
 SCRIPTS = {"check-atlas.mjs", "render-cards.mjs", "record-demo.mjs", "package_public.py", "ui-check.mjs"}
 ATLAS_SCRIPTS = {"common.py", "gen_text.py", "gen_images.py", "gen_brand.py", "gen_word_audio.py", "gen_sentence_audio.py", "gen_sfx.py", "gen_galaxy_audio.sh", "fix_blocked.py", "build_atlas.py", "build_sfx.py"}
-TEXT = {".ts", ".tsx", ".css", ".svg", ".md", ".json", ".mjs", ".js", ".py", ".html", ".csv", ".yml", ".yaml", ".webmanifest", ".cmd", ".toml", ""}
+TEXT = {".ts", ".tsx", ".css", ".svg", ".md", ".json", ".mjs", ".js", ".py", ".html", ".csv", ".yml", ".yaml", ".webmanifest", ".cmd", ".toml", ".txt", ""}
 PATTERNS = {
     "API credential pattern": re.compile(rb"\b(?:sk[_-][A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{25,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[A-Z0-9]{16}|xi-[A-Za-z0-9]{20,})\b"),
     "private home path": re.compile(rb"(?:/Users/|/home/)[A-Za-z0-9_.-]+/|[A-Za-z]:\\Users\\"),
@@ -51,6 +51,14 @@ def allowed(rel: Path) -> bool:
         return name in TOP
     if p[0] == "src":
         return rel.suffix in {".ts", ".tsx", ".css", ".svg"}
+    if p[0] == "khung":
+        if len(p) == 2:
+            return p[1] in {"khung-manifest.json", "khung-fonts.css", "khung-theme.css", "icons.json", "NOTICE-KHUNG-GIAO-DIEN.txt"}
+        if len(p) == 3 and p[1] == "fonts":
+            return rel.suffix == ".ttf"
+        if len(p) == 3 and p[1] == "icons":
+            return rel.suffix == ".svg"
+        return False
     if p[0] == "tests":
         return rel.suffix in {".json", ".ts", ".mjs"}
     if p[0] == "arena-worker":

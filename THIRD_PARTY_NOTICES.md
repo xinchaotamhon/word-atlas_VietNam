@@ -1,6 +1,6 @@
-# Third-Party Notices — Word Atlas (`ban_do_tieng_anh`)
+# Third-Party Notices — Tự học Tiếng Anh · Word Atlas (`tu_hoc_tieng_anh`)
 
-Word Atlas (`ban_do_tieng_anh`) code and UI design are licensed under the **MIT License** (see [LICENSE](LICENSE)), built on upstream [designfuchen/word-atlas](https://github.com/designfuchen/word-atlas) (MIT). Dataset entries, illustrations, and recordings carry [Creative Commons Attribution 4.0 International (CC BY 4.0)](CONTENT_LICENSE.md).
+Tự học Tiếng Anh · Word Atlas (`tu_hoc_tieng_anh`) code and UI design are licensed under the **MIT License** (see [LICENSE](LICENSE)), built on upstream [designfuchen/word-atlas](https://github.com/designfuchen/word-atlas) (MIT). Dataset entries, illustrations, and recordings carry [Creative Commons Attribution 4.0 International (CC BY 4.0)](CONTENT_LICENSE.md).
 
 ## Bundled Runtime Assets & Key Dependencies
 
@@ -8,6 +8,7 @@ Word Atlas (`ban_do_tieng_anh`) code and UI design are licensed under the **MIT 
 | --- | --- | --- | --- |
 | **designfuchen/word-atlas** (upstream base) | MIT | MIT | Original vocabulary corpus, UI layout, illustrations & speech concept |
 | **Fraunces** typeface | `@fontsource-variable/fraunces` (`^5.3.0`) | SIL Open Font License 1.1 (`OFL-1.1`) | Editorial display typography |
+| **Portable UI Font & Icon Kit** (`khung/`) | `khung/NOTICE-KHUNG-GIAO-DIEN.txt` (`R3Inter`, `R3Serif`, `R3Mono`, Lucide SVGs) | `OFL-1.1` / `ISC` | Offline portable typography & monochrome UI kit |
 | **Whisper Tiny EN** (`whisper-tiny.en` q8 ONNX) | `public/asr/models/whisper-tiny.en/` | Apache-2.0 | Offline in-browser speech evaluation model |
 | **@huggingface/transformers** (`3.8.1`) | `public/asr/transformers.min.js` | Apache-2.0 | In-browser Transformers pipeline runner |
 | **ONNX Runtime Web** (`ort-wasm-simd-threaded.jsep.*`) | `public/asr/` | MIT | WebAssembly / WebGPU inference runtime |

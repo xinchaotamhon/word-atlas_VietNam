@@ -103,31 +103,19 @@
   color-scheme: dark;
 }
 
-/* ---------- CX013 brand SVG adaptive fills ---------- */
+/* ---------- CX018 brand SVG adaptive fills ---------- */
 
 .lg-ink {
-  fill: #181614;
-}
-
-.lg-acc {
-  fill: #B84A2E;
+  fill: #14283C;
 }
 
 :root[data-theme="dark"] .lg-ink {
-  fill: #EAE4D9;
-}
-
-:root[data-theme="dark"] .lg-acc {
-  fill: #DC6B4D;
+  fill: #F6F1E6;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .lg-ink {
-    fill: #EAE4D9;
-  }
-
-  :root:not([data-theme="light"]) .lg-acc {
-    fill: #DC6B4D;
+    fill: #F6F1E6;
   }
 }
 
