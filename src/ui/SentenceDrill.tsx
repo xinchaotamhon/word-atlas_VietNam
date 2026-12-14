@@ -81,9 +81,11 @@ function buildSafeSummary(
 
 export function SentenceDrill({
   compact = false,
+  initialFrame = null,
   onOpenFull,
 }: {
   compact?: boolean;
+  initialFrame: GrammarCategoryId | null;
   onOpenFull?: () => void;
 }) {
   const atlas = useAtlas();
@@ -91,8 +93,8 @@ export function SentenceDrill({
   const sfx = useStore((s) => s.settings.sfx);
 
   const [roundSeed, setRoundSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
-  const [frameId, setFrameId] = useState<GrammarCategoryId>(() =>
-    pickRandomFrameId(Math.floor(Date.now() / 1000)),
+  const [frameId, setFrameId] = useState<GrammarCategoryId>(
+    () => initialFrame ?? pickRandomFrameId(Math.floor(Date.now() / 1000)),
   );
   const [loaded, setLoaded] = useState<{ key: string; prompt: SentenceDrillPrompt } | null>(
     null,

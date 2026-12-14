@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { formatRouteHref, parseHashLocation } from "./routeCodec";
+
+test("parseHashLocation and formatRouteHref preserve atlas views and practice frames cleanly", () => {
+  assert.deepEqual(parseHashLocation("#/atlas?view=grammar"), {
+    route: {
+      page: "atlas",
+      topic: undefined,
+      level: undefined,
+      pos: undefined,
+      grammar: undefined,
+      q: undefined,
+      view: "grammar",
+      mode: undefined,
+    },
+    word: null,
+  });
+
+  assert.deepEqual(parseHashLocation("#/atlas?view=irregular&w=go"), {
+    route: {
+      page: "atlas",
+      topic: undefined,
+      level: undefined,
+      pos: undefined,
+      grammar: undefined,
+      q: undefined,
+      view: "irregular",
+      mode: undefined,
+    },
+    word: "go",
+  });
+
+  assert.deepEqual(parseHashLocation("#/practice?frame=conditional"), {
+    route: { page: "practice", frame: "conditional" },
+    word: null,
+  });
+
+  assert.deepEqual(parseHashLocation("#/practice?frame=invalid_frame"), {
+    route: { page: "practice" },
+    word: null,
+  });
+
+  assert.equal(formatRouteHref({ page: "atlas", view: "grammar" }), "#/atlas?view=grammar");
+  assert.equal(formatRouteHref({ page: "atlas", view: "irregular" }, "break"), "#/atlas?view=irregular&w=break");
+  assert.equal(formatRouteHref({ page: "practice", frame: "passive" }), "#/practice?frame=passive");
+  assert.equal(formatRouteHref({ page: "today" }), "#/");
+});

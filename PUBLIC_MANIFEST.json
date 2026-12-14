@@ -1,6 +1,6 @@
 {
-"files": 37793,
-"bytes": 787453533,
+"files": 37801,
+"bytes": 787520279,
 "items": [
 {
 "path": ".github/ISSUE_TEMPLATE/bug-report.md",
@@ -188589,8 +188589,8 @@
 },
 {
 "path": "scripts/ui-check.mjs",
-"bytes": 31697,
-"sha256": "79027e86d5834080a798541dc0d370709f5f467a4ce49e40b1b53c3fa5d7f7c6"
+"bytes": 36105,
+"sha256": "f793167e33d0295b9ffa69528c6508e55dd160e3de520b9ba2b989808fa0fae2"
 },
 {
 "path": "SECURITY.md",
@@ -188599,8 +188599,8 @@
 },
 {
 "path": "src/App.tsx",
-"bytes": 11469,
-"sha256": "6e6b4126595992edb278126988669dd007a598520abc796245eaab315cbce5ee"
+"bytes": 11504,
+"sha256": "029382fd22c17a428a943dc7e9ebeb432532faefece487c4148eb95a1b5f7c9e"
 },
 {
 "path": "src/atlas/context.tsx",
@@ -188679,13 +188679,23 @@
 },
 {
 "path": "src/lib/grammar.test.ts",
-"bytes": 3040,
-"sha256": "81f54fa59f4e07172b03f62025cc74532ba89d19b7f3cf7bdcfb5e9c39bafaa5"
+"bytes": 4674,
+"sha256": "eb02cc14b6c82331cb6a06a488a49fe374ff9ca7938885b5ced5532188b9078e"
 },
 {
 "path": "src/lib/grammar.ts",
-"bytes": 13089,
-"sha256": "858377a6bdf279afb10fae1cdc8b332eb8a3233f64a034391d1d086ad01b186f"
+"bytes": 20039,
+"sha256": "ad0b8e0d7d241623a97b2ffe83fc73636c59c57b498525637eb3c6bf6b542a53"
+},
+{
+"path": "src/lib/irregularVerbs.test.ts",
+"bytes": 3618,
+"sha256": "2db47bf3df57d0d13d703bb5bebe12b566b1f9de466de16468d6dd48aaa7246b"
+},
+{
+"path": "src/lib/irregularVerbs.ts",
+"bytes": 13153,
+"sha256": "6d4204e34a320759776daa84414e43b33588773cdddc5bb43623f81b4993ff8d"
 },
 {
 "path": "src/lib/motion.ts",
@@ -188698,9 +188708,29 @@
 "sha256": "476f8f490343691251c99e17918755df24f36a6ddfe0a68564b6a814f4601d32"
 },
 {
+"path": "src/lib/practiceHelpers.test.ts",
+"bytes": 1860,
+"sha256": "6fc4f3dd287e718bdab104f6608c0ccc7a6b5e6a8a0700be638e04b2ce716a73"
+},
+{
+"path": "src/lib/practiceHelpers.ts",
+"bytes": 1778,
+"sha256": "cc4deb942e9e4ca2aeb4fed9066efa18858217ad2709bfb85bbf471509e6f465"
+},
+{
+"path": "src/lib/routeCodec.ts",
+"bytes": 2877,
+"sha256": "f0a522d1b55b8de8858f648ed07ac353826d0c9391760dcd5fc6b90b1826b1c9"
+},
+{
+"path": "src/lib/router.test.ts",
+"bytes": 1485,
+"sha256": "c4f8c7342f976335c4a3763d6e62dfaf83e6c368f6042fbe464fcaf394269564"
+},
+{
 "path": "src/lib/router.ts",
-"bytes": 3558,
-"sha256": "1d14742cff8d9482e3a15cb06ef3698918a2c0a8cf5813f286b0578847b51dcb"
+"bytes": 1458,
+"sha256": "86330ad7741d54838d6446388927d3e4ff398ad65bc5bbe01729e4748f8416d0"
 },
 {
 "path": "src/lib/sentenceBuilder.test.ts",
@@ -188789,8 +188819,8 @@
 },
 {
 "path": "src/pages/Atlas.tsx",
-"bytes": 82824,
-"sha256": "54c40091bb8cb50fb0a35c2511f6aca43b3928666b78412d5a6199b05fa11d47"
+"bytes": 85335,
+"sha256": "6941bfde77fb828837456984238c3f7d0c05a786b27745b0f0e11226e589eab3"
 },
 {
 "path": "src/pages/Learn.tsx",
@@ -188809,13 +188839,13 @@
 },
 {
 "path": "src/pages/Practice.tsx",
-"bytes": 17862,
-"sha256": "f33d40b63b7460ed37b6a8f1450416c07b65208fa2b7d5ce8b591b66ecd6d36b"
+"bytes": 21267,
+"sha256": "2548e644d0b9dc72ff9fcbadfeb0e37df2b51a0497bf7fe7377d5ecd8a81fa82"
 },
 {
 "path": "src/pages/Today.tsx",
-"bytes": 10207,
-"sha256": "529b81bcca42f4971c4c278faf365c67b7aaffd9429f4c8cd97f33f3955628ff"
+"bytes": 10227,
+"sha256": "1939a6e90c81b556619a69fa7826bbca5f9aebd5b8a44a883fc69d625356f28d"
 },
 {
 "path": "src/store/cardMemory.test.ts",
@@ -188864,8 +188894,8 @@
 },
 {
 "path": "src/styles/tu-hoc.css",
-"bytes": 17032,
-"sha256": "9abdc163c70c8f5ed8c7b442b64a12860214842d8ed69b55eccee329d8ae9d2e"
+"bytes": 26138,
+"sha256": "9efea768ad82691369170625e5c4c630c72c47154baba2db91e9269f0e4fb648"
 },
 {
 "path": "src/ui/Ambience.tsx",
@@ -188878,9 +188908,19 @@
 "sha256": "8055069d5768f2f661d6e4992a88ffb7d6f382036d32ba70bc94f2e28b72f3a5"
 },
 {
+"path": "src/ui/GrammarReference.tsx",
+"bytes": 6849,
+"sha256": "7cfde1833d1503732d41614079fcd454004730e4e3f3db6e2ba0999680f5280c"
+},
+{
 "path": "src/ui/Illustration.tsx",
 "bytes": 2335,
 "sha256": "43311727bd22fbc4258a408ee37daddc089e8f0898ee870bedec8061227a444f"
+},
+{
+"path": "src/ui/IrregularVerbs.tsx",
+"bytes": 9075,
+"sha256": "1f611cc01c65552bc6d49d6dfff1500a69ff4b068d74a07c031bb53c158e3ae4"
 },
 {
 "path": "src/ui/Logo.tsx",
@@ -188904,8 +188944,8 @@
 },
 {
 "path": "src/ui/SentenceDrill.tsx",
-"bytes": 27204,
-"sha256": "c8c01f57128d69301a176978a7d37520c7b5df969f07552c2c3d664f18b1578c"
+"bytes": 27286,
+"sha256": "8e7ce9a3c240cb0ba5b4e06f405ea37d6765c20761a8e9d9dfbbb61d881ccb5a"
 },
 {
 "path": "src/ui/share.ts",

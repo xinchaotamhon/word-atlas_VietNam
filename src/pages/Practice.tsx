@@ -1,9 +1,15 @@
-import { Headphones, Keyboard, PenLine, RotateCcw, Type } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, Headphones, Keyboard, PenLine, RotateCcw, Type } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { prefetch, useAtlas } from "../atlas/context";
 import type { Atlas, Entry } from "../atlas/types";
 import { play, stopAudio } from "../lib/audio";
-import { buildGrammarQuiz } from "../lib/grammar";
+import { buildGrammarQuiz, type GrammarCategoryId } from "../lib/grammar";
+import {
+  buildWordPronounceItems,
+  typingHelpMessage,
+  type PracticeMode,
+  type TypingMode,
+} from "../lib/practiceHelpers";
 import { cue } from "../lib/sound";
 import { hashSeed, shuffle } from "../lib/text";
 import { clean, correctCharacterCount, maskedCharacter, same, typingDelta, typingMetrics } from "../lib/typing";
@@ -12,12 +18,11 @@ import { store, useStore, type Progress } from "../store/store";
 import { AmbiencePicker } from "../ui/Ambience";
 import { Illustration } from "../ui/Illustration";
 import { SentenceDrill } from "../ui/SentenceDrill";
+import { Speak } from "../ui/Speak";
 
-type TypingMode = "word" | "sentence" | "dictation";
-type Mode = "compose" | TypingMode;
 type Source = "recent" | "mistakes" | "saved" | "path";
 
-const MODES: [Mode, string, string, typeof Type][] = [
+const MODES: [PracticeMode, string, string, typeof Type][] = [
   ["compose", "Đặt câu theo khung", "Đặt câu theo khung ngữ pháp + từ mới & từ cũ", PenLine],
   ["word", "Gõ từ", "Nhìn hình gõ từ tiếng Anh", Type],
   ["sentence", "Câu ví dụ", "Gõ lại câu để rèn phản xạ", Keyboard],
@@ -51,28 +56,22 @@ function poolIdsForSource(
     .map((w) => w.id);
 }
 
-function typingHelpMessage(
-  hasTypedMetrics: boolean,
-  grammarSolved: boolean,
-  mode: TypingMode,
-): string {
-  if (hasTypedMetrics) {
-    return grammarSolved
-      ? "Nhấn Enter hoặc nút phía trên để tiếp tục."
-      : "Chọn 1 trong 6 kiểu ngữ pháp để hoàn thành câu ôn.";
-  }
-  if (mode === "dictation") return "Nếu nghe chưa rõ có thể nhấn「Nghe lại」.";
-  if (mode === "word") return "Bắt đầu gõ trực tiếp, khi đúng hết sẽ tự chuyển sang từ tiếp theo.";
-  return "Bắt đầu gõ trực tiếp; gõ xong sẽ chọn ngữ pháp rồi qua câu.";
-}
-
-export function Practice() {
+export function Practice({ initialFrame }: { initialFrame: GrammarCategoryId | null }) {
   const atlas = useAtlas();
   const progress = useStore((s) => s.progress);
   const startLevel = useStore((s) => s.settings.startLevel);
-  const [mode, setMode] = useState<Mode>("compose");
+  const [mode, setMode] = useState<PracticeMode>("compose");
   const [source, setSource] = useState<Source>(() => (Object.keys(progress.cards).length ? "recent" : "path"));
   const [round, setRound] = useState<{ mode: TypingMode; entries: Entry[]; key: number } | null>(null);
+  const [prevInitialFrame, setPrevInitialFrame] = useState<GrammarCategoryId | null>(initialFrame);
+
+  if (initialFrame !== prevInitialFrame) {
+    setPrevInitialFrame(initialFrame);
+    if (initialFrame) {
+      setMode("compose");
+      setRound(null);
+    }
+  }
 
   const pool = useMemo(() => {
     const ids = poolIdsForSource(source, atlas, progress, startLevel);
@@ -135,7 +134,7 @@ export function Practice() {
       </section>
 
       {mode === "compose" ? (
-        <SentenceDrill />
+        <SentenceDrill key={initialFrame ?? "default"} initialFrame={initialFrame} />
       ) : (
         <div className="practice-grid">
           <section className="panel">
@@ -198,10 +197,8 @@ function TypingRound({ mode, entries, onExit, onAgain }: { mode: TypingMode; ent
   const totalsRef = useRef(INITIAL_TOTALS);
   const [totals, setTotals] = useState(INITIAL_TOTALS);
   const [done, setDone] = useState(false);
-  const advanceTimer = useRef(0);
 
   useMountEffect(() => () => {
-    window.clearTimeout(advanceTimer.current);
     stopAudio();
   });
 
@@ -213,23 +210,23 @@ function TypingRound({ mode, entries, onExit, onAgain }: { mode: TypingMode; ent
     setTotals(totalsRef.current);
   };
 
-  const onStepComplete = (accepted: number, ms: number) => {
-    if (done) return;
-    if (settings.sfx) void cue("correct");
-    const t = totalsRef.current;
-    const nt = { ...t, accepted: t.accepted + accepted, ms: t.ms + ms };
-    totalsRef.current = nt;
-    setTotals(nt);
-    if (i + 1 >= entries.length) {
-      setDone(true);
-      const m = typingMetrics(nt.correct, nt.typed, nt.accepted, nt.ms);
-      store.progress((p) => ({ ...p, typing: [...p.typing, { at: Date.now(), mode, items: entries.length, wpm: m.wpm, accuracy: m.accuracy }].slice(-500) }));
-    } else if (mode === "word") {
-      advanceTimer.current = window.setTimeout(() => setI((n) => n + 1), 260);
-    } else {
-      setI((n) => n + 1);
-    }
-  };
+  const onStepComplete = useCallback(
+    (accepted: number, ms: number) => {
+      if (done) return;
+      const t = totalsRef.current;
+      const nt = { ...t, accepted: t.accepted + accepted, ms: t.ms + ms };
+      totalsRef.current = nt;
+      setTotals(nt);
+      if (i + 1 >= entries.length) {
+        setDone(true);
+        const m = typingMetrics(nt.correct, nt.typed, nt.accepted, nt.ms);
+        store.progress((p) => ({ ...p, typing: [...p.typing, { at: Date.now(), mode, items: entries.length, wpm: m.wpm, accuracy: m.accuracy }].slice(-500) }));
+      } else {
+        setI((n) => n + 1);
+      }
+    },
+    [done, i, entries.length, mode],
+  );
 
   const m = typingMetrics(totals.correct, totals.typed, totals.accepted, totals.ms);
 
@@ -325,17 +322,22 @@ function TypingStep({
     }
   };
 
-  const finishStep = () => {
-    if (!typedMetrics || !grammarSolved || submitted.current) return;
+  const finishStep = useCallback(() => {
+    if (!typedMetrics || (quiz && !grammarSolved) || submitted.current) return;
     submitted.current = true;
+    stopAudio();
     onStepComplete(typedMetrics.accepted, typedMetrics.ms);
-  };
+  }, [typedMetrics, quiz, grammarSolved, onStepComplete]);
+
+  const focusContinue = useCallback((b: HTMLButtonElement | null) => {
+    b?.focus({ preventScroll: true });
+  }, []);
 
   useEffect(() => {
-    if (!typedMetrics || !quiz) return;
+    if (!typedMetrics) return;
     const onKey = (ev: KeyboardEvent) => {
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
-      if (!grammarSolved) {
+      if (quiz && !grammarSolved) {
         const idx = Number(ev.key) - 1;
         if (ev.key >= "1" && ev.key <= "6" && idx >= 0 && idx < quiz.choices.length) {
           ev.preventDefault();
@@ -349,15 +351,12 @@ function TypingStep({
         }
       } else if (ev.key === "Enter" && !(ev.target instanceof HTMLButtonElement)) {
         ev.preventDefault();
-        if (!submitted.current) {
-          submitted.current = true;
-          onStepComplete(typedMetrics.accepted, typedMetrics.ms);
-        }
+        finishStep();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [typedMetrics, quiz, grammarSolved, settings.sfx, onStepComplete]);
+  }, [typedMetrics, quiz, grammarSolved, settings.sfx, finishStep]);
 
   const onChange = (next: string) => {
     if (completed.current) return;
@@ -369,33 +368,37 @@ function TypingStep({
       completed.current = true;
       const ms = started.current ? performance.now() - started.current : 0;
       const accepted = correctCharacterCount(next, target);
+      if (settings.sfx) void cue("correct");
       if (quiz) {
-        if (settings.sfx) void cue("correct");
         void play(atlas.audio(entry, "ex"), entry.ex[0].en, settings.accent);
-        setTypedMetrics({ accepted, ms });
       } else {
-        onStepComplete(accepted, ms);
+        void play(atlas.audio(entry, settings.accent), entry.w, settings.accent);
       }
+      setTypedMetrics({ accepted, ms });
     }
   };
 
   const chars = Array.from(target);
   const typed = Array.from(value);
+  const wordIpa = settings.accent === "us" ? entry.us || entry.uk : entry.uk || entry.us;
+  const pronounceItems = buildWordPronounceItems(entry, settings.accent);
 
   return (
-    <section className="typing-stage" onClick={() => input.current?.focus()}>
+    <section className="typing-stage" onClick={() => !typedMetrics && input.current?.focus()}>
       {mode === "word" && (
         <div className="typing-cue">
           <Illustration src={atlas.img(entry)} word={entry.w} topic={0} eager />
-          <p>
-            <span className="pos">{entry.senses[0].pos}</span> {entry.senses[0].zh}
-          </p>
+          {!typedMetrics && (
+            <p>
+              <span className="pos">{entry.senses[0].pos}</span> {entry.senses[0].zh}
+            </p>
+          )}
         </div>
       )}
       {mode !== "word" && (
         <p className="typing-zh">
-          {mode === "dictation" && (
-            <button type="button" className="link" onClick={() => play(atlas.audio(entry, "ex"), entry.ex[0].en, settings.accent)}>
+          {mode === "dictation" && !typedMetrics && (
+            <button type="button" className="btn btn-ghost" onClick={() => void play(atlas.audio(entry, "ex"), entry.ex[0].en, settings.accent)}>
               Nghe lại
             </button>
           )}
@@ -428,15 +431,99 @@ function TypingStep({
           aria-label="Nhập từ tại đây"
         />
       )}
+      {typedMetrics && !quiz && (
+        <section className="practice-word-reveal" role="status" aria-live="polite" onClick={(e) => e.stopPropagation()}>
+          <div className="practice-reveal-head">
+            <span className="sd-badge-ok">✓ Chính xác</span>
+            <strong className="practice-reveal-word" lang="en">{entry.w}</strong>
+          </div>
+          <div className="pron practice-reveal-pron">
+            {pronounceItems.map((item) => (
+              <Speak
+                key={item.accent}
+                url={atlas.audio(entry, item.accent)}
+                text={entry.w}
+                accent={item.accent}
+                size="sm"
+                label={
+                  <>
+                    <em>{item.label}</em>
+                    {item.ipa ? <span className="ipa">{item.ipa}</span> : <span>Nghe lại</span>}
+                  </>
+                }
+              />
+            ))}
+          </div>
+          <ol className="practice-reveal-senses">
+            {entry.senses.slice(0, 4).map((s, idx) => (
+              <li key={idx}>
+                {s.pos && <span className="pos">{s.pos}</span>}
+                <span>{s.zh}</span>
+                {s.en && s.en !== s.zh && (
+                  <span className="muted" lang="en"> · {s.en}</span>
+                )}
+              </li>
+            ))}
+          </ol>
+          {entry.ex[0] && (
+            <div className="practice-reveal-ex">
+              <div className="practice-reveal-ex-row">
+                <p lang="en">{entry.ex[0].en}</p>
+                <Speak
+                  url={atlas.audio(entry, "ex")}
+                  text={entry.ex[0].en}
+                  accent="uk"
+                  size="sm"
+                  label="Nghe câu"
+                />
+              </div>
+              <p className="muted">{entry.ex[0].zh}</p>
+            </div>
+          )}
+          <div className="practice-reveal-actions">
+            <button ref={focusContinue} type="button" className="btn btn-primary" onClick={finishStep}>
+              {index + 1 >= total ? "Xem kết quả" : "Tiếp tục"} <ArrowRight size={17} />
+            </button>
+            <span className="hint-keys">
+              <kbd>Enter</kbd> Tiếp tục
+            </span>
+          </div>
+        </section>
+      )}
       {typedMetrics && quiz && (
         <div className="practice-grammar" onClick={(e) => e.stopPropagation()}>
+          <div className="practice-sentence-meta">
+            <div className="practice-sentence-word">
+              <strong lang="en">{entry.w}</strong>
+              {wordIpa && <span className="ipa">{wordIpa}</span>}
+              <span className="practice-sentence-sense">
+                {entry.senses[0].pos} {entry.senses[0].zh}
+              </span>
+            </div>
+            <div className="practice-sentence-audio">
+              <Speak
+                url={atlas.audio(entry, "ex")}
+                text={entry.ex[0].en}
+                accent={settings.accent}
+                size="sm"
+                label="Nghe lại câu"
+              />
+              <Speak
+                url={atlas.audio(entry, settings.accent)}
+                text={entry.w}
+                accent={settings.accent}
+                size="sm"
+                label="Nghe từ"
+              />
+            </div>
+          </div>
           {grammarSolved ? (
             <div className="practice-grammar-done">
               <div className="practice-grammar-ok">✓ {quiz.answer.label}</div>
               <p className="practice-grammar-hint">{quiz.answer.hint}</p>
               <div className="practice-grammar-actions">
-                <button type="button" className="btn btn-primary" onClick={finishStep} autoFocus>
-                  {index + 1 >= total ? "Xem kết quả" : "Câu tiếp theo"}
+                <button ref={focusContinue} type="button" className="btn btn-primary" onClick={finishStep}>
+                  {index + 1 >= total ? "Xem kết quả" : "Câu tiếp theo"} <ArrowRight size={17} />
                 </button>
               </div>
             </div>

@@ -968,6 +968,540 @@ body::before {
   justify-content: flex-start;
 }
 
+/* ---------- Atlas sub-view tabs ---------- */
+
+.study-mode-tabs {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 14px;
+  overflow-x: visible;
+}
+
+.study-mode-tab {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font: 600 13.5px/1.2 var(--sans);
+  color: var(--ink-2);
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  box-shadow: none;
+}
+
+.study-mode-tab:hover {
+  color: var(--ink);
+  background: var(--paper-2);
+  border-color: var(--ink-3);
+}
+
+.study-mode-tab.is-active {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+  box-shadow: none;
+}
+
+/* ---------- Practice word reveal & sentence replay ---------- */
+
+.practice-word-reveal {
+  position: relative;
+  z-index: 2;
+  width: min(620px, 100%);
+  margin: 4px auto 0;
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: color-mix(in oklab, var(--sage-soft) 52%, var(--card));
+  text-align: left;
+  display: grid;
+  gap: 12px;
+  box-shadow: var(--shadow-sm);
+}
+
+.practice-reveal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.practice-reveal-word {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: clamp(22px, 4vw, 28px);
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.practice-reveal-pron {
+  gap: 8px;
+}
+
+.practice-reveal-senses {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.practice-reveal-senses .pos {
+  margin-right: 6px;
+}
+
+.practice-reveal-ex {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 4px;
+}
+
+.practice-reveal-ex-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.practice-reveal-ex-row p {
+  margin: 0;
+  font: 500 15px/1.45 var(--serif);
+  color: var(--ink);
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.practice-reveal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.practice-sentence-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.practice-sentence-word {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.practice-sentence-word strong {
+  font-family: var(--serif);
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.practice-sentence-sense {
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.practice-sentence-audio {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.practice-word-reveal .speak,
+.practice-sentence-audio .speak,
+.grammar-sample-controls .speak,
+.irreg-cell-actions .speak {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px 12px 4px 6px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  border-radius: 8px;
+}
+
+.practice-word-reveal .speak:hover,
+.practice-sentence-audio .speak:hover,
+.grammar-sample-controls .speak:hover,
+.irreg-cell-actions .speak:hover {
+  background: var(--paper-2);
+  border-color: var(--ink-3);
+}
+
+@media (max-width: 639px) {
+  .typing-stage {
+    gap: 12px;
+  }
+
+  .typing-cue {
+    gap: 8px;
+  }
+
+  .typing-cue .illo {
+    width: 120px;
+    border-radius: 16px;
+  }
+
+  .practice-word-reveal {
+    padding: 14px;
+    gap: 10px;
+  }
+}
+
+/* ---------- 17 Grammar Patterns inside Atlas ---------- */
+
+.grammar-ref {
+  display: grid;
+  gap: 16px;
+}
+
+.grammar-toolbar,
+.irreg-toolbar {
+  display: grid;
+  gap: 10px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.grammar-search,
+.irreg-search {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.grammar-toolbar .chip-btn,
+.irreg-toolbar .chip-btn {
+  min-height: 44px;
+}
+
+.grammar-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+@media (min-width: 820px) {
+  .grammar-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+.grammar-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px;
+  display: grid;
+  grid-template-rows: auto auto auto auto 1fr auto;
+  gap: 12px;
+  align-content: stretch;
+  min-width: 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.grammar-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.grammar-card-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.grammar-card-title {
+  margin: 0;
+  font: 600 18px/1.25 var(--serif);
+  color: var(--ink);
+}
+
+.grammar-formula-box {
+  background: var(--paper-2);
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+}
+
+.grammar-formula {
+  background: transparent;
+  padding: 0;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.grammar-usage {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.grammar-starter {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.grammar-samples {
+  list-style: none;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 10px;
+}
+
+.grammar-sample-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.grammar-sample-text {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.grammar-sample-en {
+  margin: 0;
+  font: 500 14.5px/1.45 var(--serif);
+  color: var(--ink);
+}
+
+.grammar-sample-vi {
+  margin: 2px 0 0;
+}
+
+.grammar-sample-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.grammar-word-chip {
+  min-height: 44px;
+}
+
+.grammar-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.grammar-card-actions .btn-primary {
+  flex: 1 1 170px;
+}
+
+/* ---------- Irregular Verbs V1-V2-V3 inside Atlas ---------- */
+
+.irreg-section {
+  display: grid;
+  gap: 14px;
+}
+
+.irreg-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.irreg-search-row .irreg-search {
+  flex: 1 1 260px;
+}
+
+.irreg-recall-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.irreg-recall-controls .btn {
+  transition: none;
+}
+
+.irreg-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.irreg-table {
+  display: grid;
+  gap: 10px;
+}
+
+.irreg-head {
+  display: none;
+}
+
+.irreg-row {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  align-items: center;
+  min-width: 0;
+}
+
+.irreg-cell {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.irreg-cell-v1 {
+  grid-column: 1 / -1;
+}
+
+.irreg-v1-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.irreg-word-link {
+  min-height: 44px;
+  padding: 4px 10px;
+  margin-left: -10px;
+  border-radius: 8px;
+  font: 700 18px/1.2 var(--serif);
+  color: var(--terra-ink);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--terra) 45%, transparent);
+  text-underline-offset: 3px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.irreg-word-link:hover {
+  background: var(--paper-2);
+}
+
+.irreg-word-plain {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font: 700 18px/1.2 var(--serif);
+  color: var(--ink);
+}
+
+.irreg-mobile-col {
+  font: 600 11.5px/1.2 var(--mono);
+  color: var(--ink-3);
+}
+
+.irreg-form {
+  font: 600 15.5px/1.35 var(--mono);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.irreg-masked {
+  font: 600 15.5px/1.35 var(--mono);
+  letter-spacing: 0.1em;
+  color: var(--ink-4);
+}
+
+.irreg-cell-vi {
+  grid-column: 1 / -1;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+
+.irreg-cell-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+@media (min-width: 860px) {
+  .irreg-table {
+    gap: 0;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .irreg-head {
+    display: grid;
+    grid-template-columns: minmax(145px, 1.1fr) minmax(115px, 0.9fr) minmax(120px, 0.95fr) minmax(200px, 1.6fr) auto;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--paper-2);
+    border-bottom: 1px solid var(--line);
+    font: 600 13px/1.3 var(--sans);
+    color: var(--ink-2);
+  }
+
+  .irreg-row {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    padding: 10px 16px;
+    grid-template-columns: minmax(145px, 1.1fr) minmax(115px, 0.9fr) minmax(120px, 0.95fr) minmax(200px, 1.6fr) auto;
+    gap: 12px;
+  }
+
+  .irreg-row:last-child {
+    border-bottom: 0;
+  }
+
+  .irreg-cell-v1,
+  .irreg-cell-vi,
+  .irreg-cell-actions {
+    grid-column: auto;
+  }
+
+  .irreg-mobile-col {
+    display: none;
+  }
+
+  .irreg-cell-actions {
+    padding-top: 0;
+    border-top: 0;
+    justify-content: flex-end;
+  }
+}
+
 /* ---------- reduce motion ---------- */
 
 @media (prefers-reduced-motion: reduce) {

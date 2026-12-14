@@ -1,4 +1,4 @@
-import { BookOpen, Coffee, Eye, EyeOff, GraduationCap, Grid3x3, Image as ImageIcon, ImageOff, Keyboard, List, Maximize2, Mic, Search, Shuffle, Volume2, X } from "lucide-react";
+import { ArrowRightLeft, BookMarked, BookOpen, Coffee, Eye, EyeOff, GraduationCap, Grid3x3, Image as ImageIcon, ImageOff, Keyboard, List, Maximize2, Mic, Search, Shuffle, Volume2, X } from "lucide-react";
 import { clean, firstMismatchChar, promptCells, same, typingDelta } from "../lib/typing";
 import { cue } from "../lib/sound";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -24,7 +24,9 @@ import {
 import { isMastered } from "../store/srs";
 import { missAtlasCard, passAtlasCard, setAtlasCardStage, store, useStore } from "../store/store";
 import { EntryView } from "../ui/EntryView";
+import { GrammarReference } from "../ui/GrammarReference";
 import { Illustration } from "../ui/Illustration";
+import { IrregularVerbsView } from "../ui/IrregularVerbs";
 import { PronounceCheck } from "../ui/PronounceCheck";
 import { searchAtlas } from "../ui/Palette";
 import { Speak } from "../ui/Speak";
@@ -51,6 +53,48 @@ function readView(): View {
 
 
 type StudyMode = "word" | "daily" | "ielts";
+type AtlasSection = "vocab" | "grammar" | "irregular";
+
+function resolveAtlasSection(view: string | undefined): AtlasSection {
+  if (view === "grammar") return "grammar";
+  if (view === "irregular") return "irregular";
+  return "vocab";
+}
+
+function atlasHeadCopy(
+  section: AtlasSection,
+  studyMode: StudyMode,
+  atlas: Atlas,
+): { title: string; lede: string } {
+  if (section === "grammar") {
+    return {
+      title: "17 Mẫu Ngữ pháp Cốt lõi",
+      lede: "Công thức câu, ngữ cảnh sử dụng, ví dụ đời sống có âm thanh bản xứ và nút luyện đặt câu ngay.",
+    };
+  }
+  if (section === "irregular") {
+    return {
+      title: "Động từ Bất quy tắc (V1–V2–V3)",
+      lede: "156 động từ bất quy tắc thông dụng & IELTS kèm phát âm UK/US, phân nhóm quy luật và chế độ tự kiểm tra V2–V3.",
+    };
+  }
+  if (studyMode === "daily") {
+    return {
+      title: "Câu giao tiếp hàng ngày",
+      lede: `${atlas.count.toLocaleString()} câu đời sống có âm thanh bản xứ, lọc ngữ pháp và luyện gõ ẩn chữ.`,
+    };
+  }
+  if (studyMode === "ielts") {
+    return {
+      title: "Ngữ cảnh học thuật IELTS",
+      lede: `${atlas.count.toLocaleString()} câu ngữ cảnh IELTS nâng cao kèm phát âm và đối chiếu từ khóa.`,
+    };
+  }
+  return {
+    title: `Từ điển ${atlas.count.toLocaleString()} từ IELTS`,
+    lede: `${atlas.examples.toLocaleString()} câu ví dụ, phát âm Anh/Mỹ, phiên âm IPA và ${atlas.topics.length} chủ đề.`,
+  };
+}
 const sentencesCache: Record<string, Record<string, [string, string]>> = {};
 
 function useSentences(mode: StudyMode) {
@@ -190,13 +234,14 @@ export function AtlasPage({
   const level = route.level;
   const pos = route.pos;
   const grammar = route.grammar;
+  const atlasSection = resolveAtlasSection(route.view);
   const studyMode: StudyMode =
     route.mode === "ielts" && !grammar
       ? "ielts"
       : route.mode === "daily" || grammar
         ? "daily"
         : "word";
-  const sentences = useSentences(studyMode);
+  const sentences = useSentences(atlasSection === "vocab" ? studyMode : "word");
   const dailyGrammarIndex = useMemo(() => {
     if (!sentences || studyMode !== "daily") return null;
     const map = new Map<string, string>();
@@ -370,24 +415,16 @@ export function AtlasPage({
     }
   };
 
-  const headCopy =
-    studyMode === "daily"
-      ? {
-          title: "Câu giao tiếp hàng ngày",
-          lede: `${atlas.count.toLocaleString()} câu đời sống có âm thanh bản xứ, lọc ngữ pháp và luyện gõ ẩn chữ.`,
-        }
-      : studyMode === "ielts"
-        ? {
-            title: "Ngữ cảnh học thuật IELTS",
-            lede: `${atlas.count.toLocaleString()} câu ngữ cảnh IELTS nâng cao kèm phát âm và đối chiếu từ khóa.`,
-          }
-        : {
-            title: `Từ điển ${atlas.count.toLocaleString()} từ IELTS`,
-            lede: `${atlas.examples.toLocaleString()} câu ví dụ, phát âm Anh/Mỹ, phiên âm IPA và ${atlas.topics.length} chủ đề.`,
-          };
+  const headCopy = atlasHeadCopy(atlasSection, studyMode, atlas);
+  const activeVocabTab = atlasSection === "vocab" ? studyMode : null;
+  const vocabViewParam = view === "list" ? "list" : undefined;
 
   let contentBody: React.ReactNode;
-  if (list.length === 0) {
+  if (atlasSection === "grammar") {
+    contentBody = <GrammarReference />;
+  } else if (atlasSection === "irregular") {
+    contentBody = <IrregularVerbsView />;
+  } else if (list.length === 0) {
     contentBody = (
       <div className="empty">
         <BookOpen size={28} strokeWidth={1.6} aria-hidden="true" />
@@ -443,62 +480,85 @@ export function AtlasPage({
           <h1 className="display">{headCopy.title}</h1>
           <p className="lede">{headCopy.lede}</p>
         </div>
-        <label className="search">
-          <Search size={19} />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Tìm kiếm từ tiếng Anh..."
-            spellCheck={false}
-            autoComplete="off"
-          />
-          {q && (
-            <button
-              className="icon-btn"
-              onClick={() => setQ("")}
-              aria-label="Xóa tìm kiếm"
-            >
-              <X size={16} />
-            </button>
-          )}
-        </label>
+        {atlasSection === "vocab" && (
+          <label className="search">
+            <Search size={19} />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Tìm kiếm từ tiếng Anh..."
+              spellCheck={false}
+              autoComplete="off"
+            />
+            {q && (
+              <button
+                className="icon-btn"
+                onClick={() => setQ("")}
+                aria-label="Xóa tìm kiếm"
+              >
+                <X size={16} />
+              </button>
+            )}
+          </label>
+        )}
       </header>
 
 
-      <div className="study-mode-tabs" role="tablist" aria-label="Chế độ học">
+      <div className="study-mode-tabs" role="tablist" aria-label="Chế độ học trong Từ điển">
         <button
           type="button"
-          className={`study-mode-tab ${studyMode === "word" ? "is-active" : ""}`}
-          onClick={() => setFilter({ mode: undefined, grammar: undefined })}
+          className={`study-mode-tab ${activeVocabTab === "word" ? "is-active" : ""}`}
+          onClick={() => setFilter({ mode: undefined, grammar: undefined, view: vocabViewParam })}
           role="tab"
-          aria-selected={studyMode === "word"}
+          aria-selected={activeVocabTab === "word"}
         >
           <BookOpen size={16} />
           <span>Từ vựng ({atlas.count.toLocaleString()})</span>
         </button>
         <button
           type="button"
-          className={`study-mode-tab ${studyMode === "daily" ? "is-active" : ""}`}
-          onClick={() => setFilter({ mode: "daily" })}
+          className={`study-mode-tab ${activeVocabTab === "daily" ? "is-active" : ""}`}
+          onClick={() => setFilter({ mode: "daily", view: vocabViewParam })}
           role="tab"
-          aria-selected={studyMode === "daily"}
+          aria-selected={activeVocabTab === "daily"}
         >
           <Coffee size={16} />
           <span>Câu Hàng ngày ({atlas.count.toLocaleString()})</span>
         </button>
         <button
           type="button"
-          className={`study-mode-tab ${studyMode === "ielts" ? "is-active" : ""}`}
-          onClick={() => setFilter({ mode: "ielts", grammar: undefined })}
+          className={`study-mode-tab ${activeVocabTab === "ielts" ? "is-active" : ""}`}
+          onClick={() => setFilter({ mode: "ielts", grammar: undefined, view: vocabViewParam })}
           role="tab"
-          aria-selected={studyMode === "ielts"}
+          aria-selected={activeVocabTab === "ielts"}
         >
           <GraduationCap size={16} />
           <span>Ngữ cảnh IELTS ({atlas.count.toLocaleString()})</span>
         </button>
+        <button
+          type="button"
+          className={`study-mode-tab ${atlasSection === "grammar" ? "is-active" : ""}`}
+          onClick={() => go({ page: "atlas", view: "grammar" }, null, true)}
+          role="tab"
+          aria-selected={atlasSection === "grammar"}
+        >
+          <BookMarked size={16} />
+          <span>17 Mẫu Ngữ pháp</span>
+        </button>
+        <button
+          type="button"
+          className={`study-mode-tab ${atlasSection === "irregular" ? "is-active" : ""}`}
+          onClick={() => go({ page: "atlas", view: "irregular" }, null, true)}
+          role="tab"
+          aria-selected={atlasSection === "irregular"}
+        >
+          <ArrowRightLeft size={16} />
+          <span>Bất quy tắc V1–V2–V3</span>
+        </button>
       </div>
 
-      <div className="filters">
+      {atlasSection === "vocab" && (
+        <div className="filters">
         <div className="chips chips-scroll" role="group" aria-label="Độ khó">
           <button
             className={`chip-btn ${selectedLevels.length === 0 || selectedLevels.length === atlas.cefr.length ? "is-on" : ""}`}
@@ -688,11 +748,12 @@ export function AtlasPage({
             </button>
           </div>
         </div>
-      </div>
+        </div>
+      )}
 
       <div className="wb-shell">
         <div className="wb-main">{contentBody}</div>
-        {selectedId && (
+        {atlasSection === "vocab" && selectedId && (
           <aside className="wb-pane" aria-label="Xem nhanh chi tiết từ">
             <DockedWordPane
               id={selectedId}

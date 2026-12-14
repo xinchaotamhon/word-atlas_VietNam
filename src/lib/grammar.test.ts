@@ -1,6 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildGrammarQuiz, classifyDailyGrammar, GRAMMAR_CATEGORIES } from "./grammar.ts";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  GRAMMAR_CATEGORIES,
+  GRAMMAR_DAILY_SAMPLES,
+  GRAMMAR_GROUPS,
+  GRAMMAR_GROUP_OF,
+  buildGrammarQuiz,
+  classifyDailyGrammar,
+  isGrammarCategoryId,
+} from "./grammar.ts";
 
 test("detects core daily grammar patterns accurately without vague question bucket", () => {
   assert.equal(classifyDailyGrammar("Although it was raining, we still walked home.").id, "concession");
@@ -42,4 +53,32 @@ test("buildGrammarQuiz always returns 6 distinct options including the answer", 
     assert.equal(ids.has(quiz.answer.id), true);
   }
   assert.ok(GRAMMAR_CATEGORIES.every((c) => c.id !== ("question" as string)));
+});
+
+test("GRAMMAR_DAILY_SAMPLES matches real daily sentences with native audio for all 17 categories", () => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const daily = JSON.parse(
+    fs.readFileSync(path.resolve(here, "../../public/atlas/sentences-daily.json"), "utf8"),
+  ) as Record<string, [string, string]>;
+  const idx = JSON.parse(
+    fs.readFileSync(path.resolve(here, "../../public/atlas/index.json"), "utf8"),
+  ) as { words: [string, string, string, string, number, number, number][] };
+  const mediaById = new Map(idx.words.map((r) => [r[0], r[6]]));
+  const validGroups = new Set(GRAMMAR_GROUPS.map((g) => g.id));
+
+  for (const cat of GRAMMAR_CATEGORIES) {
+    assert.equal(isGrammarCategoryId(cat.id), true);
+    assert.equal(validGroups.has(GRAMMAR_GROUP_OF[cat.id]), true);
+    const samples = GRAMMAR_DAILY_SAMPLES[cat.id];
+    assert.ok(samples.length >= 2, `Missing daily samples for ${cat.id}`);
+    for (const s of samples) {
+      const pair = daily[s.wordId];
+      assert.ok(pair, `Missing daily entry '${s.wordId}' in sentences-daily.json`);
+      assert.equal(pair[0], s.en);
+      assert.equal(pair[1], s.vi);
+      assert.ok((mediaById.get(s.wordId) ?? 0) & 8, `Missing native sentence audio for ${s.wordId}`);
+      assert.equal(classifyDailyGrammar(s.en).id, cat.id, `Sample '${s.en}' classified under wrong category`);
+    }
+  }
+  assert.equal(isGrammarCategoryId("not_a_grammar"), false);
 });

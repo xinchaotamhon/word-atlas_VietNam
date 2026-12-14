@@ -159,7 +159,7 @@ export function Today() {
           </div>
         </section>
 
-        <SentenceDrill compact onOpenFull={() => go({ page: "practice" })} />
+        <SentenceDrill compact initialFrame={null} onOpenFull={() => go({ page: "practice" })} />
       </div>
 
       <div className="today-secondary">

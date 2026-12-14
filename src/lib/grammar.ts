@@ -50,6 +50,122 @@ export const GRAMMAR_CATEGORIES: readonly GrammarCategory[] = [
 
 const BY_ID = new Map(GRAMMAR_CATEGORIES.map((c) => [c.id, c]));
 
+export type GrammarGroupId = "question" | "clause" | "tense" | "structure";
+
+export interface GrammarGroupMeta {
+  id: GrammarGroupId;
+  label: string;
+}
+
+export const GRAMMAR_GROUPS: readonly GrammarGroupMeta[] = [
+  { id: "question", label: "Câu hỏi" },
+  { id: "clause", label: "Mệnh đề & Câu ghép" },
+  { id: "tense", label: "Thì & Động từ" },
+  { id: "structure", label: "Cấu trúc câu" },
+] as const;
+
+export const GRAMMAR_GROUP_OF: Record<GrammarCategoryId, GrammarGroupId> = {
+  wh_question: "question",
+  yesno_question: "question",
+  modal_question: "question",
+  conditional: "clause",
+  concession: "clause",
+  cause_purpose: "clause",
+  time_clause: "clause",
+  relative: "clause",
+  there_be: "structure",
+  passive: "structure",
+  perfect: "tense",
+  continuous: "tense",
+  future_modal: "tense",
+  comparative: "structure",
+  imperative: "structure",
+  past_simple: "tense",
+  present_simple: "tense",
+};
+
+export interface GrammarDailySample {
+  wordId: string;
+  en: string;
+  vi: string;
+}
+
+export const GRAMMAR_DAILY_SAMPLES: Record<GrammarCategoryId, readonly GrammarDailySample[]> = {
+  wh_question: [
+    { wordId: "why", en: "Why are your shoes still wet this morning?", vi: "Tại sao sáng nay giày của bạn vẫn còn ướt?" },
+    { wordId: "when", en: "When does the next bus leave for town?", vi: "Khi nào chuyến xe buýt tiếp theo sẽ rời khỏi thị trấn?" },
+  ],
+  yesno_question: [
+    { wordId: "ever", en: "Have you ever watched the sunrise from a mountain?", vi: "Bạn đã bao giờ ngắm bình minh từ trên núi chưa?" },
+    { wordId: "notice", en: "Did you notice the tiny bird outside our window?", vi: "Bạn có để ý thấy chú chim nhỏ bên ngoài cửa sổ của chúng ta không?" },
+  ],
+  modal_question: [
+    { wordId: "use", en: "Can I use your scissors to open this package?", vi: "Tôi có thể dùng kéo của bạn để mở gói này được không?" },
+    { wordId: "pen", en: "Could you lend me a pen for this form?", vi: "Bạn có thể cho tôi mượn một cây bút để viết mẫu đơn này được không?" },
+  ],
+  conditional: [
+    { wordId: "raise", en: "Please raise your hand if you need another pencil.", vi: "Hãy giơ tay nếu bạn cần một cây bút chì khác." },
+    { wordId: "normally", en: "I normally walk to work unless it rains heavily.", vi: "Tôi thường đi bộ đi làm trừ khi trời mưa to." },
+  ],
+  concession: [
+    { wordId: "although", en: "Although it was raining, we still walked home.", vi: "Dù trời mưa nhưng chúng tôi vẫn đi bộ về nhà." },
+    { wordId: "pilot", en: "The pilot landed the plane smoothly despite strong winds.", vi: "Phi công đã hạ cánh máy bay một cách êm ái bất chấp gió mạnh." },
+  ],
+  cause_purpose: [
+    { wordId: "sick", en: "He stayed in bed because he felt sick this morning.", vi: "Anh ấy nằm trên giường vì sáng nay anh ấy cảm thấy ốm." },
+    { wordId: "bad", en: "The soup tasted so bad that I stopped eating.", vi: "Món súp có vị tệ đến mức tôi ngừng ăn." },
+  ],
+  time_clause: [
+    { wordId: "let", en: "Please let me know when you arrive home safely.", vi: "Xin vui lòng cho tôi biết khi bạn về đến nhà an toàn." },
+    { wordId: "wake", en: "Please wake me before you leave for work.", vi: "Hãy đánh thức tôi trước khi bạn đi làm." },
+  ],
+  relative: [
+    { wordId: "factory", en: "My aunt works at a factory that makes bicycles.", vi: "Dì tôi làm việc tại một nhà máy sản xuất xe đạp." },
+    { wordId: "commit", en: "The police arrested someone who had committed a burglary.", vi: "Cảnh sát đã bắt giữ một người thực hiện vụ trộm." },
+  ],
+  there_be: [
+    { wordId: "paint", en: "There is blue paint all over your hands.", vi: "Có sơn màu xanh trên khắp bàn tay của bạn." },
+    { wordId: "menu", en: "There are several vegetarian dishes on the menu.", vi: "Có một số món ăn chay trong thực đơn." },
+  ],
+  passive: [
+    { wordId: "century", en: "This bridge was built more than a century ago.", vi: "Cây cầu này được xây dựng cách đây hơn một thế kỷ." },
+    { wordId: "wood", en: "This little chair is made entirely of solid wood.", vi: "Chiếc ghế nhỏ này được làm hoàn toàn bằng gỗ nguyên khối." },
+  ],
+  perfect: [
+    { wordId: "price", en: "The price of fresh strawberries has fallen this week.", vi: "Giá dâu tươi tuần này đã giảm." },
+    { wordId: "already", en: "I have already packed my bag for tomorrow.", vi: "Tôi đã đóng gói hành lý cho ngày mai rồi." },
+  ],
+  continuous: [
+    { wordId: "clothes", en: "Your clean clothes are drying outside in the sunshine.", vi: "Quần áo sạch sẽ của bạn đang phơi ngoài nắng." },
+    { wordId: "tomorrow", en: "We are meeting at the swimming pool tomorrow morning.", vi: "Chúng ta sẽ gặp nhau ở bể bơi vào sáng mai." },
+  ],
+  future_modal: [
+    { wordId: "october", en: "Our local swimming pool will open again in October.", vi: "Hồ bơi địa phương của chúng tôi sẽ mở cửa trở lại vào tháng 10." },
+    { wordId: "keep", en: "You can keep the umbrella until the rain stops.", vi: "Bạn có thể giữ chiếc ô cho đến khi tạnh mưa." },
+  ],
+  comparative: [
+    { wordId: "inch", en: "The shelf is an inch wider than the cupboard.", vi: "Kệ rộng hơn tủ một inch." },
+    { wordId: "compare", en: "We compared several backpacks before choosing the lightest one.", vi: "Chúng tôi đã so sánh một số chiếc ba lô trước khi chọn chiếc ba lô nhẹ nhất." },
+  ],
+  imperative: [
+    { wordId: "o-clock", en: "Please meet me outside the library at three o'clock.", vi: "Vui lòng gặp tôi bên ngoài thư viện lúc ba giờ." },
+    { wordId: "put", en: "Please put your wet umbrella beside the door.", vi: "Vui lòng đặt chiếc ô ướt của bạn bên cạnh cửa." },
+  ],
+  past_simple: [
+    { wordId: "library", en: "I borrowed three books from the library after school.", vi: "Tôi mượn ba cuốn sách từ thư viện sau giờ học." },
+    { wordId: "juice", en: "She squeezed fresh orange juice into a glass.", vi: "Cô vắt nước cam tươi vào ly." },
+  ],
+  present_simple: [
+    { wordId: "thursday", en: "We usually meet for lunch at home on Thursday.", vi: "Chúng tôi thường gặp nhau để ăn trưa ở nhà vào thứ Năm." },
+    { wordId: "bedroom", en: "My bedroom gets plenty of sunlight in the morning.", vi: "Phòng ngủ của tôi nhận được nhiều ánh sáng mặt trời vào buổi sáng." },
+  ],
+};
+
+/** Type guard verifying an unknown string is one of the 17 grammar categories. */
+export function isGrammarCategoryId(id: string): id is GrammarCategoryId {
+  return BY_ID.has(id as GrammarCategoryId);
+}
+
 // Exclude V1===V2 base/past-identical verbs (`put, cut, hit, hurt, let, set, shut, cost, read, spread, split, bet, quit`)
 // unless reinforced by a past time marker, so habitual present ("I put aside ... every month") is not misread.
 const IRREG_PAST = new Set(

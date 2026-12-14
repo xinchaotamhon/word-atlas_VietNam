@@ -505,6 +505,7 @@ try {
     await navPage.waitForTimeout(80);
   }
   await navPage.waitForSelector(".practice-grammar-ok", { timeout: 5_000 });
+  const sentenceMetaCount = await navPage.locator(".practice-sentence-meta .speak").count();
   const helpBeforeNextClick = (await navPage.locator(".typing-help").first().textContent()) || "";
   await navPage.locator(".practice-grammar-actions .btn-primary").click();
   await navPage.waitForTimeout(150);
@@ -513,10 +514,76 @@ try {
     "Practice sentence review gates advance behind 6 grammar choices",
     practiceBtnCount === 6 &&
     practiceInputLocked &&
+    sentenceMetaCount >= 2 &&
     helpBeforeGrammar.includes("1/10") &&
     helpBeforeNextClick.includes("1/10") &&
     helpAfterNextClick.includes("2/10"),
-    `btns=${practiceBtnCount}, locked=${practiceInputLocked}, h1=${helpBeforeNextClick}, h2=${helpAfterNextClick}`,
+    `btns=${practiceBtnCount}, locked=${practiceInputLocked}, metaSpeak=${sentenceMetaCount}, h1=${helpBeforeNextClick}, h2=${helpAfterNextClick}`,
+  );
+
+  // Practice word mode shows Vietnamese meaning + UK/US IPA + Speak card until Tiếp tục / Enter
+  await navPage.locator("button", { hasText: "Kết thúc" }).click();
+  await navPage.locator(".mode-card", { hasText: "Gõ từ" }).click();
+  await navPage.locator(".segmented-wide button", { hasText: "Lộ trình học" }).click();
+  await navPage.locator(".practice-grid button.btn-primary").first().click();
+  await navPage.waitForSelector(".typing-text.is-word", { timeout: 15_000 });
+  const wordTarget = ((await navPage.locator(".typing-text.is-word").first().textContent()) || "").trim();
+  await navPage.locator("input.typing-input").first().fill(wordTarget);
+  await navPage.waitForSelector(".practice-word-reveal", { timeout: 10_000 });
+  const wordRevealSpeakCount = await navPage.locator(".practice-word-reveal .practice-reveal-pron .speak").count();
+  const wordRevealSensesCount = await navPage.locator(".practice-word-reveal .practice-reveal-senses li").count();
+  const wordHelpBeforeContinue = (await navPage.locator(".typing-help").first().textContent()) || "";
+  await navPage.locator(".practice-reveal-actions .btn-primary").click();
+  await navPage.waitForTimeout(150);
+  const wordHelpAfterContinue = (await navPage.locator(".typing-help").first().textContent()) || "";
+  check(
+    "Practice word completion reveals meaning + IPA + Speak until Tiếp tục",
+    wordRevealSpeakCount >= 1 &&
+    wordRevealSensesCount >= 1 &&
+    wordHelpBeforeContinue.includes("1/10") &&
+    wordHelpAfterContinue.includes("2/10"),
+    `speaks=${wordRevealSpeakCount}, senses=${wordRevealSensesCount}, h1=${wordHelpBeforeContinue}, h2=${wordHelpAfterContinue}`,
+  );
+
+  // Atlas 17 Grammar Patterns & Irregular Verbs (V1-V2-V3) keeping 3 primary tabs clean
+  await navPage.goto(`${url}/#/atlas`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector(".study-mode-tab", { timeout: 15_000 });
+  await navPage.locator(".study-mode-tab", { hasText: "17 Mẫu Ngữ pháp" }).click();
+  await navPage.waitForSelector(".grammar-card", { timeout: 10_000 });
+  const grammarCardCount = await navPage.locator(".grammar-card").count();
+  const grammarUrl = navPage.url();
+  await navPage.locator(".grammar-card .btn-primary").first().click();
+  await navPage.waitForSelector('select[aria-label="Chọn khung ngữ pháp"]', { timeout: 10_000 });
+  const jumpedFrameVal = await navPage.locator('select[aria-label="Chọn khung ngữ pháp"]').inputValue();
+  check(
+    "Atlas 17 Grammar view renders all 17 patterns and jumps cleanly to Practice frame",
+    grammarUrl.includes("view=grammar") && grammarCardCount === 17 && jumpedFrameVal === "wh_question",
+    `url=${grammarUrl}, cards=${grammarCardCount}, frame=${jumpedFrameVal}`,
+  );
+
+  await navPage.goto(`${url}/#/atlas?view=irregular`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector(".irreg-row", { timeout: 15_000 });
+  const totalIrregRows = await navPage.locator(".irreg-row").count();
+  await navPage.locator('input[aria-label="Tìm động từ bất quy tắc"]').fill("swam");
+  await navPage.waitForTimeout(100);
+  const filteredSwamCount = await navPage.locator(".irreg-row").count();
+  await navPage.locator("button", { hasText: "Tự kiểm tra V2–V3" }).click();
+  await navPage.waitForSelector(".irreg-masked", { timeout: 5_000 });
+  const maskedCount = await navPage.locator(".irreg-masked").count();
+  await navPage.locator(".irreg-reveal-btn").first().click();
+  const maskedAfterReveal = await navPage.locator(".irreg-masked").count();
+  await navPage.locator(".irreg-word-link").first().click();
+  await navPage.waitForSelector(".sheet", { timeout: 10_000 });
+  const sheetWordText = (await navPage.locator(".sheet .headword").first().textContent()) || "";
+  await navPage.keyboard.press("Escape");
+  check(
+    "Atlas Irregular Verbs view supports search, Active Recall masking, and Atlas WordSheet link",
+    totalIrregRows >= 140 &&
+    filteredSwamCount === 1 &&
+    maskedCount === 2 &&
+    maskedAfterReveal === 0 &&
+    sheetWordText.toLowerCase() === "swim",
+    `rows=${totalIrregRows}, swamHits=${filteredSwamCount}, masked=${maskedCount}->${maskedAfterReveal}, sheet=${sheetWordText}`,
   );
 
   await navPage.goto(`${url}/#/arena`, { waitUntil: "domcontentloaded", timeout: 60_000 });
