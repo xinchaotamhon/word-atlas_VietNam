@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dayKey, defaultSettings, recordStudySeconds, resetProgress, sanitizeProgress, sanitizeSettings, store } from "./store";
+import type { CardState } from "./srs";
+import { dayKey, defaultSettings, exportBackup, mergeBackup, recordStudySeconds, resetProgress, sanitizeProgress, sanitizeSettings, store } from "./store";
 
-const card = { due: 1, s: 2, d: 5, el: 0, sd: 1, ls: 0, reps: 1, lapses: 0, st: 2, seen: 1 };
+const card: CardState = { due: 1, s: 2, d: 5, el: 0, sd: 1, ls: 0, reps: 1, lapses: 0, st: 2, seen: 1 };
 
 test("keeps valid progress and drops malformed records", () => {
   const p = sanitizeProgress(
@@ -86,5 +87,54 @@ test("recordStudySeconds clamps to 0..90 per call and accumulates on today's Day
   recordStudySeconds(-15);
   recordStudySeconds(Number.NaN);
   assert.equal(store.get().progress.days[key]?.t, 115);
+  resetProgress();
+});
+
+test("mergeBackup preserves existing local progress while adopting newer external records", () => {
+  resetProgress();
+  store.progress((p) => ({
+    ...p,
+    cards: { localWord: { ...card, seen: 500, last: 2000 } },
+    days: { "2026-12-16": { n: 3, r: 4, c: 4, t: 120 } },
+  }));
+
+  const incomingPayload = JSON.stringify({
+    app: "word-atlas",
+    version: 2,
+    exported: new Date().toISOString(),
+    progress: {
+      version: 2,
+      datasetId: "word-atlas-open",
+      cards: {
+        localWord: { ...card, seen: 500, last: 1000 },
+        remoteWord: { ...card, seen: 1500, last: 3000 },
+      },
+      atlasMemory: {
+        remoteMem: { stage: 2, due: 9000, pace: 1, misses: 0, reps: 2, last: 3000 },
+      },
+      bookmarks: ["remoteWord"],
+      days: { "2026-12-16": { n: 10, r: 11, c: 10, t: 90 } },
+      typing: [],
+      session: null,
+      mistakes: [],
+    },
+    settings: { ...defaultSettings, onboarded: true },
+  });
+
+  const merged = mergeBackup(incomingPayload);
+  assert.equal(merged.ok, true);
+  if (merged.ok) {
+    assert.equal(merged.cards, 2);
+    assert.equal(merged.addedCards, 1);
+    assert.equal(merged.addedAtlas, 1);
+  }
+  const cur = store.get().progress;
+  assert.equal(cur.cards.localWord.last, 2000);
+  assert.equal(cur.cards.remoteWord.last, 3000);
+  assert.deepEqual(cur.days["2026-12-16"], { n: 10, r: 11, c: 10, t: 120 });
+
+  const sameAgain = mergeBackup(exportBackup());
+  assert.equal(sameAgain.ok, true);
+  if (sameAgain.ok) assert.equal(sameAgain.changed, false);
   resetProgress();
 });

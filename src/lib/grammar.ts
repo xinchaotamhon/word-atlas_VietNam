@@ -22,7 +22,7 @@ export type GrammarCategoryId =
   | "past_simple"
   | "present_simple";
 
-export interface GrammarCategory {
+interface GrammarCategory {
   id: GrammarCategoryId;
   label: string;
   hint: string;
@@ -52,7 +52,7 @@ const BY_ID = new Map(GRAMMAR_CATEGORIES.map((c) => [c.id, c]));
 
 export type GrammarGroupId = "question" | "clause" | "tense" | "structure";
 
-export interface GrammarGroupMeta {
+interface GrammarGroupMeta {
   id: GrammarGroupId;
   label: string;
 }
@@ -84,7 +84,7 @@ export const GRAMMAR_GROUP_OF: Record<GrammarCategoryId, GrammarGroupId> = {
   present_simple: "tense",
 };
 
-export interface GrammarDailySample {
+interface GrammarDailySample {
   wordId: string;
   en: string;
   vi: string;
@@ -304,7 +304,7 @@ export function classifyDailyGrammar(sentence: string): GrammarCategory {
   return BY_ID.get(id)!;
 }
 
-export interface GrammarQuiz {
+interface GrammarQuiz {
   answer: GrammarCategory;
   choices: GrammarCategory[];
 }

@@ -5,8 +5,11 @@ import { go, openWord } from "../lib/router";
 import { cue } from "../lib/sound";
 import { hashSeed } from "../lib/text";
 import { useMountEffect } from "../lib/useMountEffect";
-import { buildSession, masteredCount, todayPlan } from "../store/session";
+import { buildDailyProgressSummary, formatDailySummaryText, streakOf } from "../store/progressSync";
+import { buildSession, todayPlan } from "../store/session";
 import { dayKey, store, useStore } from "../store/store";
+
+export { streakOf };
 import { Highlight, Pronounce } from "../ui/EntryView";
 import { Illustration } from "../ui/Illustration";
 import { Ring } from "../ui/Ring";
@@ -18,17 +21,6 @@ function greeting(h: number) {
   if (h < 14) return "Chào buổi trưa";
   if (h < 18) return "Chào buổi chiều";
   return "Chào buổi tối";
-}
-
-export function streakOf(days: Record<string, { r: number }>, nowMs?: number) {
-  let n = 0;
-  const d = nowMs !== undefined ? new Date(nowMs) : new Date();
-  if (!(days[dayKey(d)]?.r > 0)) d.setDate(d.getDate() - 1);
-  while (days[dayKey(d)]?.r > 0) {
-    n++;
-    d.setDate(d.getDate() - 1);
-  }
-  return n;
 }
 
 export function Today() {
@@ -82,8 +74,14 @@ export function Today() {
   });
 
   const maxWeekVal = Math.max(isTimeGoal ? settings.dailyMinutes : 40, ...week.map((d) => d.value));
-  const learned = Object.keys(progress.cards).length;
-  const mastered = masteredCount(progress);
+  const summary = useMemo(
+    () => buildDailyProgressSummary(atlas, progress, settings, todayDate.getTime()),
+    [atlas, progress, settings, todayDate],
+  );
+  const summaryJson = JSON.stringify(summary);
+  const summaryText = formatDailySummaryText(summary);
+  const learned = summary.totalLearned;
+  const mastered = summary.mastered;
   const viWeekday = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"][todayDate.getDay()];
 
   return (
@@ -157,6 +155,19 @@ export function Today() {
               </button>
             )}
           </div>
+          <p
+            className="goal-today-summary"
+            data-word-atlas-today={summaryJson}
+            data-date={summary.date}
+            data-new-count={summary.newCount}
+            data-review-count={summary.reviewCount}
+            data-due-remaining={summary.dueRemaining}
+            data-streak={summary.streak}
+            data-total-learned={summary.totalLearned}
+            aria-label={summaryText}
+          >
+            {summaryText}
+          </p>
         </section>
 
         <SentenceDrill compact initialFrame={null} onOpenFull={() => go({ page: "practice" })} />

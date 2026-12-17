@@ -485,7 +485,7 @@ function Summary({ session }: { session: ActiveSession }) {
 }
 
 /** Page-level shortcuts that ignore typing in inputs (except Enter, which forms handle). */
-export function useKeys(map: Record<string, () => void>) {
+function useKeys(map: Record<string, () => void>) {
   const ref = useRef(map);
   useEffect(() => {
     ref.current = map;

@@ -64,8 +64,14 @@ const CARD = ".tile, .row";
 const cardText = (page) =>
   page.evaluate((sel) => document.querySelector(sel)?.textContent ?? "", CARD);
 
+async function newIsolatedContext(browser, viewport) {
+  const context = await browser.newContext({ viewport });
+  await context.addInitScript(() => sessionStorage.setItem("word-atlas:disable-local-sync", "1"));
+  return context;
+}
+
 async function run(browser, { width, height, view, mode, query }, checks) {
-  const context = await browser.newContext({ viewport: { width, height } });
+  const context = await newIsolatedContext(browser, { width, height });
   const page = await context.newPage();
   const pageErrors = [];
   page.on("pageerror", (e) => pageErrors.push(e.message));
@@ -77,7 +83,7 @@ async function run(browser, { width, height, view, mode, query }, checks) {
   await page.waitForSelector(`${CARD}, .onboard`, { timeout: 90_000 });
   if (await page.locator(".onboard").count()) await page.locator(".onboard .btn-xl").click();
   await page.waitForSelector(CARD, { timeout: 90_000 });
-  await page.waitForSelector(`${CARD}[data-sentences-ready="1"]`, { timeout: 90_000 });
+  await page.waitForSelector('.tile[data-sentences-ready="1"], .row[data-sentences-ready="1"]', { timeout: 90_000 });
   await page.locator('[aria-label^="Luyện gõ"]').first().click();
   await page.waitForSelector(".tile-typing-header, .row-typing-hint", { timeout: 30_000 });
   await page.waitForTimeout(200);
@@ -250,7 +256,7 @@ try {
     typingChecks(page, errs, { target: WORD, forbiddenHint: "", expectGrammar: false, isList: false, label: "word" }));
 
   // Verify mode=daily persists across topic/POS filters and Arena renders cleanly
-  const navCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const navCtx = await newIsolatedContext(browser, { width: 1280, height: 900 });
   const navPage = await navCtx.newPage();
   const navErrors = [];
   navPage.on("pageerror", (e) => navErrors.push(e.message));
@@ -593,10 +599,54 @@ try {
   const p2pReady = !(await navPage.locator('.arena-warn-box').count());
   check("Arena P2P card active without placeholder warning", p2pReady);
   check("Arena route renders with animal badge and zero errors", (await navPage.locator(".arena-avatar").count()) >= 1 && navErrors.length === 0, navErrors.join(" | "));
+
+  // Verify non-secret data-word-atlas-today summary on #/ and #/me with seeded progress
+  await navPage.goto(`${url}/#/`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector(".goal-today-summary[data-word-atlas-today]", { timeout: 15_000 });
+  const todayAttrs = await navPage.evaluate(() => {
+    const el = document.querySelector(".goal-today-summary");
+    const main = document.querySelector("main#main");
+    if (!el || !main) return null;
+    const raw = el.getAttribute("data-word-atlas-today");
+    return {
+      parsed: raw ? JSON.parse(raw) : null,
+      mainHasAttr: Boolean(main.getAttribute("data-word-atlas-today")),
+      ariaLabel: el.getAttribute("aria-label") || "",
+      text: (el.textContent || "").trim(),
+    };
+  });
+  check(
+    "Home exposes non-secret data-word-atlas-today JSON and accessible ARIA summary",
+    Boolean(
+      todayAttrs &&
+      todayAttrs.mainHasAttr &&
+      todayAttrs.parsed &&
+      typeof todayAttrs.parsed.date === "string" &&
+      typeof todayAttrs.parsed.newCount === "number" &&
+      typeof todayAttrs.parsed.reviewCount === "number" &&
+      typeof todayAttrs.parsed.dueRemaining === "number" &&
+      typeof todayAttrs.parsed.streak === "number" &&
+      todayAttrs.parsed.totalLearned >= 1 &&
+      todayAttrs.ariaLabel.includes(todayAttrs.parsed.date) &&
+      todayAttrs.text.length > 10,
+    ),
+    JSON.stringify(todayAttrs),
+  );
+
+  await navPage.goto(`${url}/#/me`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector(".daily-sync-strip[data-word-atlas-today]", { timeout: 15_000 });
+  const meStatsText = ((await navPage.locator(".stat-strip").first().textContent()) || "").trim();
+  const meSummaryJson = await navPage.locator(".daily-sync-strip").first().getAttribute("data-word-atlas-today");
+  const meSummaryParsed = meSummaryJson ? JSON.parse(meSummaryJson) : null;
+  check(
+    "Profile & Settings (#/me) renders daily summary strip and non-zero learned count",
+    Boolean(meSummaryParsed && meSummaryParsed.totalLearned >= 1 && meStatsText.includes("Đã học")),
+    `meStats=${meStatsText.replace(/\s+/g, " ").slice(0, 80)}`,
+  );
   await navCtx.close();
 
   // Verify AmbiencePicker "Nhạc của bạn" opens, adds URL track cleanly, and fits on 390px mobile
-  const ambCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const ambCtx = await newIsolatedContext(browser, { width: 390, height: 844 });
   const ambPage = await ambCtx.newPage();
   const ambErrors = [];
   ambPage.on("pageerror", (e) => ambErrors.push(e.message));

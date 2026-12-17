@@ -1,7 +1,7 @@
 import type { Atlas, WordRef } from "../atlas/types";
 import { MEDIA } from "../atlas/types";
 import { hashSeed, normalize, shuffle } from "../lib/text";
-import { isMastered, review, Rating, type Grade } from "./srs";
+import { review, Rating, type Grade } from "./srs";
 import { bumpDay, dayKey, store, type ActiveSession, type Progress, type QuizKind, type Settings, type Step } from "./store";
 
 export function dueIds(p: Progress, now = Date.now()) {
@@ -165,5 +165,3 @@ export function sessionStats(s: ActiveSession) {
   const correct = graded.filter((g) => g !== Rating.Again).length;
   return { total: graded.length, correct, accuracy: graded.length ? Math.round((correct / graded.length) * 100) : 0 };
 }
-
-export const masteredCount = (p: Progress) => Object.values(p.cards).filter(isMastered).length;

@@ -10,6 +10,7 @@ import {
   recorderErrorMessage,
   recorderSupported,
 } from "../lib/voice";
+import { store, useStore } from "../store/store";
 
 type Phase = "idle" | "asking" | "recording" | "ready";
 
@@ -28,6 +29,8 @@ export function VoicePractice({
   nativeSrc: string | null;
 }) {
   const supported = recorderSupported();
+  const agreed = useStore((s) => s.settings.sayConsent);
+  const [askConsent, setAskConsent] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -171,11 +174,46 @@ export function VoicePractice({
                 <Square size={15} /> Dừng · {elapsedLabel(elapsed)}
               </button>
             ) : (
-              <button type="button" className="btn voice-rec" onClick={() => void start()} disabled={busy || phase === "asking"}>
+              <button
+                type="button"
+                className="btn voice-rec"
+                onClick={() => {
+                  if (!agreed) {
+                    setAskConsent(true);
+                    return;
+                  }
+                  void start();
+                }}
+                disabled={busy || phase === "asking"}
+              >
                 <Mic size={17} /> {phase === "asking" ? "Đang xin quyền…" : url ? "Ghi lại" : "Ghi âm giọng bạn"}
               </button>
             )}
           </div>
+
+          {askConsent && !agreed && (
+            <div className="say-consent" role="dialog" aria-label="Xác nhận quyền ghi âm cục bộ">
+              <p className="voice-note">
+                Bản ghi âm chỉ lưu tạm trong bộ nhớ trình duyệt, không gửi lên máy chủ nào và xóa ngay khi đóng bảng.
+              </p>
+              <div className="voice-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    store.settings({ sayConsent: true });
+                    setAskConsent(false);
+                    void start();
+                  }}
+                >
+                  Đồng ý &amp; Ghi âm
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => setAskConsent(false)}>
+                  Hủy
+                </button>
+              </div>
+            </div>
+          )}
 
           {phase === "asking" && (
             <p className="voice-note">

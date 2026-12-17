@@ -45,4 +45,13 @@ test("parseHashLocation and formatRouteHref preserve atlas views and practice fr
   assert.equal(formatRouteHref({ page: "atlas", view: "irregular" }, "break"), "#/atlas?view=irregular&w=break");
   assert.equal(formatRouteHref({ page: "practice", frame: "passive" }), "#/practice?frame=passive");
   assert.equal(formatRouteHref({ page: "today" }), "#/");
+  assert.deepEqual(parseHashLocation("#/me?sync=ab12-cd34"), {
+    route: { page: "me", syncCode: "AB12CD34" },
+    word: null,
+  });
+  assert.deepEqual(parseHashLocation("#/me"), {
+    route: { page: "me" },
+    word: null,
+  });
+  assert.equal(formatRouteHref({ page: "me", syncCode: "AB12CD34" }), "#/me?sync=AB12CD34");
 });

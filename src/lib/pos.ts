@@ -14,7 +14,7 @@ export const POS_FILTERS: readonly [string, string][] = [
 const PRIMARY_POS = new Set(["v", "n", "adj", "adv", "prep", "conj", "pron"]);
 
 /** Extract normalized lowercase POS codes (e.g. `["n", "v"]` from `["n. v."]`). */
-export function extractPosCodes(pos: readonly string[] | undefined): string[] {
+function extractPosCodes(pos: readonly string[] | undefined): string[] {
   if (!pos || pos.length === 0) return [];
   const out: string[] = [];
   for (const item of pos) {

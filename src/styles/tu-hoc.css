@@ -1502,6 +1502,132 @@ body::before {
   }
 }
 
+/* ---------- Daily progress summary & local/device sync ---------- */
+
+.goal-today-summary {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.daily-sync-strip {
+  margin: -8px 0 20px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--paper-2);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.sync-status-line {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.sync-status-line.is-ok {
+  background: var(--sage-soft);
+  color: var(--sage-ink);
+}
+
+.sync-status-line.is-warn {
+  background: var(--ochre-soft);
+  color: var(--ochre-ink);
+}
+
+.sync-details {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.sync-details summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.sync-details-body {
+  display: grid;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.sync-relay-actions,
+.sync-code-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sync-code-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--paper-2);
+  font: 700 18px/1 var(--mono);
+  letter-spacing: 0.14em;
+  color: var(--ink);
+}
+
+.sync-receive-row {
+  display: grid;
+  gap: 6px;
+}
+
+.sync-field-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.sync-receive-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sync-code-input {
+  flex: 1 1 160px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--ink);
+  font: 600 15px/1.2 var(--mono);
+  letter-spacing: 0.08em;
+}
+
+.sync-code-input:focus {
+  outline: none;
+  border-color: var(--terra);
+}
+
+.sync-replace-row {
+  padding-top: 10px;
+  border-top: 1px dashed var(--line-strong);
+}
+
 /* ---------- reduce motion ---------- */
 
 @media (prefers-reduced-motion: reduce) {

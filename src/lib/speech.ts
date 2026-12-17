@@ -26,7 +26,7 @@ export function ipaUnits(ipa: string): string[] {
   return out;
 }
 
-export type UnitOp = { op: "same" | "sub" | "del" | "ins"; a?: string; b?: string };
+type UnitOp = { op: "same" | "sub" | "del" | "ins"; a?: string; b?: string };
 
 /** Longest-common-subsequence alignment of two phoneme strings, with del+ins folded into sub. */
 export function diffUnits(a: string[], b: string[]): UnitOp[] {
@@ -83,7 +83,7 @@ export function explainPhonemes(expected: string[], heard: string[]): string {
   return parts.slice(0, 3).join("; ");
 }
 
-export type VerdictKind = "exact" | "near" | "wrong" | "unclear";
+type VerdictKind = "exact" | "near" | "wrong" | "unclear";
 
 export interface WordVerdict {
   kind: VerdictKind;
@@ -227,7 +227,7 @@ export function judgeWord(
   };
 }
 
-export interface SentenceCell {
+interface SentenceCell {
   word: string;
   ok: boolean;
 }

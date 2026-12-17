@@ -2,11 +2,11 @@ import { store } from "../store/store";
 import { isDucked, onAmbienceStart, onDuckChange, setAmbience } from "./sound";
 
 export const CUSTOM_MUSIC_DB_NAME = "word-atlas-music";
-export const CUSTOM_MUSIC_DB_VERSION = 1;
+const CUSTOM_MUSIC_DB_VERSION = 1;
 export const CUSTOM_MUSIC_DUCK_FACTOR = 0.28;
 
-export type CustomMusicSourceType = "file" | "url";
-export type LoopMode = "single" | "playlist";
+type CustomMusicSourceType = "file" | "url";
+type LoopMode = "single" | "playlist";
 
 export interface CustomMusicTrack {
   id: string;
@@ -77,7 +77,7 @@ const STORES = {
 } as const;
 const SETTINGS_KEY = "settings";
 
-export function clampVolume(value: number): number {
+function clampVolume(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_SETTINGS.volume;
   return Math.max(0, Math.min(1, value));
 }
@@ -351,7 +351,7 @@ export function createIndexedDbStorage(
   };
 }
 
-export interface CustomMusicPlayerDeps {
+interface CustomMusicPlayerDeps {
   storage?: CustomMusicStorage;
   createAudio?: () => AudioElementLike;
   createObjectUrl?: (blob: Blob) => string;

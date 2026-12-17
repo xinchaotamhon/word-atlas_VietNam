@@ -3,13 +3,13 @@ export type Accent = "uk" | "us";
 /** Compact row from atlas/index.json: [id, word, zh, ipa, cefr, topic, media]. */
 export type IndexRow = [string, string, string, string, number, number, number, string?];
 
-export interface Sense {
+interface Sense {
   pos: string;
   zh: string;
   en: string;
 }
 
-export interface Example {
+interface Example {
   en: string;
   zh: string;
 }

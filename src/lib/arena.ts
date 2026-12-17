@@ -12,7 +12,7 @@ export type ArenaAnimalId =
   | "squirrel"
   | "snail";
 
-export interface ArenaAnimal {
+interface ArenaAnimal {
   id: ArenaAnimalId;
   label: string;
   tint: string;
@@ -397,7 +397,7 @@ function connectEdgeWs(opts: ConnectOpts): ArenaConnection {
   };
 }
 
-export const TRYSTERO_APP_ID = "word-atlas-arena-v1";
+const TRYSTERO_APP_ID = "word-atlas-arena-v1";
 /** Healthy public Nostr relays verified live across multi-pass WebSocket roundtrips. */
 export const ARENA_P2P_RELAYS: readonly string[] = [
   "wss://nostr-01.yakihonne.com",
@@ -419,7 +419,7 @@ export interface P2pHelloPayload {
   busy?: boolean;
 }
 
-export interface P2pActionLike<T> {
+interface P2pActionLike<T> {
   send: (data: T, options?: { target?: string | string[] | null }) => Promise<void>;
   onMessage: (handler: (data: T, context: { peerId: string }) => unknown) => () => void;
 }
@@ -430,7 +430,7 @@ export interface P2pRoomSessionHandles {
   room: Pick<Room, "getSelf" | "getPeers" | "onPeerJoin" | "onPeerLeave" | "onError" | "leave">;
 }
 
-export interface P2pRoomSessionOptions {
+interface P2pRoomSessionOptions {
   iceWatchdogMs?: number;
   proposalTimeoutMs?: number;
 }

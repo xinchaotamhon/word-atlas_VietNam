@@ -22,7 +22,7 @@ export function typingHelpMessage(
   return "Bắt đầu gõ trực tiếp; gõ xong sẽ chọn ngữ pháp rồi qua câu.";
 }
 
-export interface PronounceButtonSpec {
+interface PronounceButtonSpec {
   accent: Accent;
   label: string;
   ipa: string;

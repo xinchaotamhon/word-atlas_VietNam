@@ -86,6 +86,228 @@ function localMedia(
 }
 const BUILD_ID = new Date().toISOString().replace(/[:.]/g, "-");
 const fastBuild = process.env.ATLAS_FAST_BUILD === "1";
+const MAX_SYNC_BODY_BYTES = 15 * 1024 * 1024;
+const ALLOWED_SUMMARY_KEYS = new Set([
+  "date",
+  "newCount",
+  "newGoal",
+  "reviewCount",
+  "correctCount",
+  "dueRemaining",
+  "streak",
+  "totalLearned",
+  "mastered",
+  "studySeconds",
+  "studyMinutes",
+  "goalMode",
+  "dailyMinutesGoal",
+  "atlasCardsLearned",
+  "atlasDueRemaining",
+  "composeToday",
+  "dailyTargetMet",
+]);
+
+function isLoopbackHostHeader(hostHeader: string | undefined): boolean {
+  if (!hostHeader) return false;
+  const host = hostHeader.trim().toLowerCase();
+  return (
+    host === "localhost" ||
+    host.startsWith("localhost:") ||
+    host === "127.0.0.1" ||
+    host.startsWith("127.0.0.1:") ||
+    host === "[::1]" ||
+    host.startsWith("[::1]:")
+  );
+}
+
+function isLoopbackOriginHeader(originHeader: string | undefined): boolean {
+  if (!originHeader) return true;
+  try {
+    const u = new URL(originHeader);
+    return (
+      (u.protocol === "http:" || u.protocol === "https:") &&
+      (u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "::1" || u.hostname === "[::1]")
+    );
+  } catch {
+    return false;
+  }
+}
+
+function writeAtomicJson(targetPath: string, data: unknown): void {
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+  const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2) + "\n", "utf8");
+  fs.renameSync(tmpPath, targetPath);
+}
+
+function readJsonBody(req: IncomingMessage, maxBytes: number): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    req.on("data", (chunk: Buffer) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        reject(new Error("BODY_TOO_LARGE"));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+      } catch {
+        reject(new Error("INVALID_JSON"));
+      }
+    });
+    req.on("error", (err) => reject(err));
+  });
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(JSON.stringify(body));
+}
+
+function sanitizeSummaryPayload(raw: unknown): Record<string, string | number | boolean> | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const out: Record<string, string | number | boolean> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!ALLOWED_SUMMARY_KEYS.has(k)) continue;
+    if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
+      out[k] = v;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+interface VersionManifestInfo {
+  buildId: string;
+  builtAt: string;
+  localSync?: boolean;
+}
+
+function localProgressSync(
+  req: IncomingMessage,
+  res: ServerResponse,
+  next: () => void,
+): void {
+  const rawUrl = req.url || "/";
+  const route = rawUrl.split("?")[0];
+
+  if (route.endsWith("/version.json") && req.method === "GET") {
+    let manifest: VersionManifestInfo = {
+      buildId: BUILD_ID,
+      builtAt: new Date().toISOString(),
+    };
+    const distVersion = path.resolve("dist", "version.json");
+    if (fs.existsSync(distVersion)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(distVersion, "utf8")) as Partial<VersionManifestInfo>;
+        if (parsed && typeof parsed.buildId === "string" && typeof parsed.builtAt === "string") {
+          manifest = { buildId: parsed.buildId, builtAt: parsed.builtAt };
+        }
+      } catch {
+        /* fallback to live BUILD_ID */
+      }
+    }
+    sendJson(res, 200, { ...manifest, localSync: true });
+    return;
+  }
+
+  if (!route.endsWith("/__word_atlas_sync")) {
+    next();
+    return;
+  }
+
+  const hostHeader = typeof req.headers.host === "string" ? req.headers.host : undefined;
+  const originHeader = typeof req.headers.origin === "string" ? req.headers.origin : undefined;
+  if (!isLoopbackHostHeader(hostHeader) || !isLoopbackOriginHeader(originHeader)) {
+    sendJson(res, 403, { ok: false, error: "Forbidden host or origin" });
+    return;
+  }
+
+  if (req.method === "OPTIONS") {
+    res.statusCode = 204;
+    res.end();
+    return;
+  }
+
+  const localDir = path.resolve(".local");
+  const progressFile = path.join(localDir, "word-atlas-progress.json");
+  const todayFile = path.join(localDir, "word-atlas-today.json");
+
+  if (req.method === "GET") {
+    const query = rawUrl.includes("?") ? rawUrl.slice(rawUrl.indexOf("?") + 1) : "";
+    const expectedDataset = new URLSearchParams(query).get("datasetId");
+    if (!fs.existsSync(progressFile)) {
+      sendJson(res, 200, { ok: true, hasData: false, backup: null });
+      return;
+    }
+    try {
+      const parsed = JSON.parse(fs.readFileSync(progressFile, "utf8")) as {
+        app?: unknown;
+        version?: unknown;
+        progress?: { datasetId?: unknown };
+      };
+      const matchesDataset =
+        !expectedDataset || parsed?.progress?.datasetId === expectedDataset;
+      if (parsed?.app === "word-atlas" && parsed?.version === 2 && matchesDataset) {
+        const stat = fs.statSync(progressFile);
+        sendJson(res, 200, {
+          ok: true,
+          hasData: true,
+          backup: parsed,
+          updatedAt: stat.mtime.toISOString(),
+        });
+      } else {
+        sendJson(res, 200, { ok: true, hasData: false, backup: null });
+      }
+    } catch {
+      sendJson(res, 200, { ok: true, hasData: false, backup: null });
+    }
+    return;
+  }
+
+  if (req.method === "POST") {
+    void readJsonBody(req, MAX_SYNC_BODY_BYTES)
+      .then((body) => {
+        const obj = body as {
+          backup?: { app?: unknown; version?: unknown; progress?: { datasetId?: unknown } };
+          summary?: unknown;
+        } | null;
+        if (
+          !obj ||
+          !obj.backup ||
+          obj.backup.app !== "word-atlas" ||
+          obj.backup.version !== 2 ||
+          typeof obj.backup.progress?.datasetId !== "string"
+        ) {
+          sendJson(res, 400, { ok: false, error: "Invalid Word Atlas backup payload" });
+          return;
+        }
+        writeAtomicJson(progressFile, obj.backup);
+        const cleanSummary = sanitizeSummaryPayload(obj.summary);
+        if (cleanSummary) {
+          writeAtomicJson(todayFile, {
+            ...cleanSummary,
+            datasetId: obj.backup.progress.datasetId,
+            updatedAt: new Date().toISOString(),
+          });
+        }
+        sendJson(res, 200, { ok: true, updatedAt: new Date().toISOString() });
+      })
+      .catch((err: unknown) => {
+        const msg = err instanceof Error ? err.message : "Bad request";
+        sendJson(res, msg === "BODY_TOO_LARGE" ? 413 : 400, { ok: false, error: msg });
+      });
+    return;
+  }
+
+  sendJson(res, 405, { ok: false, error: "Method not allowed" });
+}
 
 export default defineConfig({
   // Deploy under a sub-path with ATLAS_BASE=/words/ npm run build
@@ -98,9 +320,11 @@ export default defineConfig({
     {
       name: "private-local-library",
       configureServer(server) {
+        server.middlewares.use(localProgressSync);
         server.middlewares.use(localMedia);
       },
       configurePreviewServer(server) {
+        server.middlewares.use(localProgressSync);
         server.middlewares.use(localMedia);
       },
     },

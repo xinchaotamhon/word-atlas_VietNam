@@ -17,7 +17,7 @@ export function About() {
             Biết từ vựng nhưng vẫn ngập ngừng khi nói xảy ra khi người học mới dừng ở nhận diện mặt chữ và ghép từng từ rời rạc. Ứng dụng kết hợp kho {atlas.count.toLocaleString()} mục từ Word Atlas với bài tập dựng câu theo khung ngữ pháp và hồi tưởng chủ động để chuyển kiến thức từ điển (K1) thành phản xạ giao tiếp và IELTS (K2).
           </p>
           <p className="lede">
-            100% chạy cục bộ trên trình duyệt (offline-first, không cần đăng ký, không khóa API bên ngoài). Mã nguồn mở theo giấy phép MIT và dữ liệu theo CC BY 4.0, kế thừa kho từ điển và tranh minh họa từ dự án <b>word-atlas</b> của{" "}
+            Học từ, tra từ điển, ôn FSRS và chấm phát âm Whisper chạy 100% cục bộ trên trình duyệt (offline-first, không cần đăng ký, không khóa API bên ngoài). Chỉ khi bạn chủ động vào <b>Đấu trường</b> trực tuyến, tạo mã đồng bộ hai thiết bị nhất thời (qua relay không lưu dữ liệu), hoặc dán đường dẫn nhạc nền ngoài máy mới có kết nối mạng. Mã nguồn mở theo giấy phép MIT và dữ liệu theo CC BY 4.0, kế thừa kho từ điển và tranh minh họa từ dự án <b>word-atlas</b> của{" "}
             <a className="link" href={UPSTREAM_URL} target="_blank" rel="noreferrer">
               @{UPSTREAM_AUTHOR} <ArrowUpRight size={13} />
             </a>
@@ -51,7 +51,7 @@ export function About() {
               <b>Nghe phát âm cặp âm tối thiểu cục bộ.</b> File âm thanh Anh/Mỹ cùng mô hình Whisper tiny.en chạy ngay trong trình duyệt giúp kiểm tra khớp chuỗi âm và tự ghi âm đối chiếu mà không gửi giọng nói ra ngoài.
             </li>
             <li>
-              <b>Quyền riêng tư và dữ liệu của bạn.</b> Không tài khoản, không máy chủ lưu văn bản cá nhân; toàn bộ lịch sử nằm trên thiết bị và sao lưu được bằng tệp JSON.
+              <b>Quyền riêng tư và kết nối mạng minh bạch.</b> Không tài khoản, không máy chủ lưu văn bản hay giọng nói của bạn; toàn bộ lịch sử nằm trên thiết bị, tự đồng bộ tệp cục bộ khi chạy máy cá nhân hoặc xuất/nhập JSON. Chế độ <b>Đấu trường</b> và tính năng tạo mã đồng bộ giữa hai thiết bị tùy chọn chỉ đi qua relay thời gian thực (Cloudflare Worker / Nostr công khai, không lưu trữ lịch sử) khi bạn chủ động kích hoạt; tính năng nhạc nền tùy chọn chỉ tải URL do chính bạn dán vào.
             </li>
           </ul>
         </section>

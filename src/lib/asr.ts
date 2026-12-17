@@ -47,7 +47,7 @@ export function loadTranscriber(onProgress?: (progress: LoadProgress) => void): 
 }
 
 /** Decode whatever the recorder produced into the 16 kHz mono samples Whisper wants. */
-export async function decodeToMono16k(blob: Blob): Promise<Float32Array> {
+async function decodeToMono16k(blob: Blob): Promise<Float32Array> {
   const bytes = await blob.arrayBuffer();
   const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   const ctx = new Ctx({ sampleRate: 16000 });
@@ -66,8 +66,4 @@ export async function transcribe(blob: Blob, onProgress?: (p: LoadProgress) => v
   if (audio.length < 1600) return ""; // under 100 ms: nothing to recognise
   const out = await run(audio);
   return (out?.text ?? "").trim();
-}
-
-export function resetTranscriber() {
-  loading = null;
 }

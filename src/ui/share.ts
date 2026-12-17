@@ -38,7 +38,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-export async function renderWordCard(atlas: Atlas, e: Entry) {
+async function renderWordCard(atlas: Atlas, e: Entry) {
   const W = 1080;
   const H = 1440;
   const c = document.createElement("canvas");

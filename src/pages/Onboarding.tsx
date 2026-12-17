@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { useAtlas } from "../atlas/context";
+import { go } from "../lib/router";
 import { store } from "../store/store";
 import { Logo } from "../ui/Logo";
 
@@ -88,6 +89,9 @@ export function Onboarding() {
           </fieldset>
           <button type="button" className="btn btn-primary btn-xl" onClick={finish}>
             Bắt đầu học ngay <ArrowRight size={20} />
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => go({ page: "me" })}>
+            Đã có dữ liệu? Nhập hoặc đồng bộ ngay
           </button>
           <p className="muted">Không cần tài khoản. Tiến độ lưu cục bộ trên trình duyệt này và có thể đổi bất kỳ lúc nào trong Hồ sơ &amp; Cài đặt.</p>
         </div>

@@ -62,5 +62,3 @@ export const splitPair = (s: string) => {
   const [en, zh] = s.split(/[｜|]/);
   return { en: (en || "").trim(), zh: (zh || "").trim() };
 };
-
-export const plural = (n: number) => n.toLocaleString("en-US");

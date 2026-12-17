@@ -1,7 +1,7 @@
-export type IrregularPattern = "AAA" | "ABB" | "ABC" | "ABA";
+type IrregularPattern = "AAA" | "ABB" | "ABC" | "ABA";
 export type IrregularPatternFilter = "all" | IrregularPattern;
 
-export interface IrregularVerb {
+interface IrregularVerb {
   v1: string;
   v2: string;
   v3: string;
@@ -10,7 +10,7 @@ export interface IrregularVerb {
   note?: string;
 }
 
-export interface IrregularPatternMeta {
+interface IrregularPatternMeta {
   id: IrregularPattern;
   label: string;
   summary: string;

@@ -16,6 +16,8 @@ import { Practice } from "./pages/Practice";
 import { Today } from "./pages/Today";
 import { cue } from "./lib/sound";
 import { useMountEffect } from "./lib/useMountEffect";
+import { initLinkedFileStatus, initLocalHostSync, useSyncStatus } from "./store/localSync";
+import { buildDailyProgressSummary } from "./store/progressSync";
 import { flush, store, useStore } from "./store/store";
 import { EntryView } from "./ui/EntryView";
 import { AmbienceController, AmbiencePicker } from "./ui/Ambience";
@@ -105,14 +107,25 @@ export default function App() {
 }
 
 function Shell({ privateAvailable }: { privateAvailable: boolean }) {
+  const atlas = useAtlas();
   const { route, word } = useLocation();
   const onboarded = useStore((s) => s.settings.onboarded);
   const theme = useStore((s) => s.settings.theme);
+  const progress = useStore((s) => s.progress);
+  const settings = useStore((s) => s.settings);
+  const syncStatus = useSyncStatus();
   const [palette, setPalette] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<AppVersionInfo | null>(null);
   const focus = route.page === "learn";
+  const dailySummary = buildDailyProgressSummary(atlas, progress, settings);
+  const dailySummaryJson = JSON.stringify(dailySummary);
 
   useMountEffect(() => {
+    const stopLocalSync = initLocalHostSync(() => {
+      const cur = store.get();
+      return buildDailyProgressSummary(atlas, cur.progress, cur.settings);
+    });
+    void initLinkedFileStatus();
     const check = () => {
       void checkForAppUpdate().then((info) => {
         if (info) setUpdateInfo(info);
@@ -124,6 +137,7 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
     };
     document.addEventListener("visibilitychange", onVis);
     return () => {
+      stopLocalSync();
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVis);
     };
@@ -190,7 +204,7 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
         </header>
       )}
 
-      <main className="main" id="main">
+      <main className="main" id="main" data-word-atlas-today={dailySummaryJson}>
         {updateInfo && (
           <div className="update-banner" role="status">
             <span>
@@ -210,7 +224,7 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
         {route.page === "learn" && <Learn />}
         {route.page === "practice" && <Practice initialFrame={route.frame ?? null} />}
         {route.page === "arena" && <Arena />}
-        {route.page === "me" && <Me privateAvailable={privateAvailable} />}
+        {route.page === "me" && <Me privateAvailable={privateAvailable} syncCode={route.syncCode} />}
         {route.page === "about" && <About />}
       </main>
 
@@ -244,7 +258,7 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
 
       {word && <WordSheet id={word} />}
       {palette && <Palette onClose={() => setPalette(false)} />}
-      {!onboarded && route.page !== "about" && <Onboarding />}
+      {!onboarded && syncStatus.initialSyncDone && route.page !== "about" && route.page !== "me" && <Onboarding />}
       <Toasts />
       <AmbienceController />
     </div>

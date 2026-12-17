@@ -3,7 +3,7 @@ import type { Progress, Settings } from "../store/store";
 import { GRAMMAR_CATEGORIES, classifyDailyGrammar, type GrammarCategoryId } from "./grammar";
 import { hashSeed, headwordPattern, normalize, shuffle, splitPair } from "./text";
 
-export interface GrammarFrameSpec {
+interface GrammarFrameSpec {
   id: GrammarCategoryId;
   label: string;
   formula: string;
@@ -52,7 +52,7 @@ export interface SentenceEvaluation {
 
 export type WordMatchCue = Pick<WordCue, "id" | "word" | "family" | "collocations">;
 
-export interface EvaluateSentenceOptions {
+interface EvaluateSentenceOptions {
   sentence: string;
   frameId: GrammarCategoryId;
   newWords: readonly WordMatchCue[];

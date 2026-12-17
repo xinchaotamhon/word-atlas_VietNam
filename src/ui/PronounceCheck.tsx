@@ -69,6 +69,7 @@ export function PronounceCheck({
   const [wordVerdict, setWordVerdict] = useState<WordVerdict | null>(null);
   const [sentenceVerdict, setSentenceVerdict] = useState<SentenceVerdict | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [askConsent, setAskConsent] = useState(false);
 
   const stream = useRef<MediaStream | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -107,7 +108,7 @@ export function PronounceCheck({
     stream.current = null;
     recorder.current = null;
     if (gizmo.current) {
-      void gizmo.current.ctx.close().catch(() => {});
+      void gizmo.current.ctx.close().catch(() => { });
       gizmo.current = null;
     }
     setLevel(0);
@@ -262,7 +263,10 @@ export function PronounceCheck({
               type="button"
               className="say-btn is-primary"
               onClick={() => {
-                if (!agreed) store.settings({ sayConsent: true });
+                if (!agreed) {
+                  setAskConsent(true);
+                  return;
+                }
                 void start();
               }}
               disabled={busy}
@@ -288,6 +292,30 @@ export function PronounceCheck({
             </button>
           )}
         </div>
+
+        {askConsent && !agreed && (
+          <div className="say-consent" role="dialog" aria-label="Xác nhận quyền micro cục bộ">
+            <p className="say-line">
+              Giọng nói chỉ xử lý <b>100% cục bộ</b> bằng Whisper trong trình duyệt, không gửi lên máy chủ.
+            </p>
+            <div className="say-row">
+              <button
+                type="button"
+                className="say-btn is-primary"
+                onClick={() => {
+                  store.settings({ sayConsent: true });
+                  setAskConsent(false);
+                  void start();
+                }}
+              >
+                Đồng ý &amp; Bật micro
+              </button>
+              <button type="button" className="say-btn" onClick={() => setAskConsent(false)}>
+                Hủy
+              </button>
+            </div>
+          </div>
+        )}
 
         {listening && (
           <>
@@ -334,7 +362,18 @@ export function PronounceCheck({
             <Square size={15} /> Dừng & chấm
           </button>
         ) : (
-          <button type="button" className="btn btn-primary" onClick={() => void start()} disabled={busy}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              if (!agreed) {
+                setAskConsent(true);
+                return;
+              }
+              void start();
+            }}
+            disabled={busy}
+          >
             <Mic size={17} /> {busy ? "Đang xử lý…" : "Nói và chấm"}
           </button>
         )}
@@ -347,6 +386,30 @@ export function PronounceCheck({
           </button>
         )}
       </div>
+
+      {askConsent && !agreed && (
+        <div className="say-consent" role="dialog" aria-label="Xác nhận quyền micro cục bộ">
+          <p className="voice-note">
+            Âm thanh micro chỉ xử lý <b>100% cục bộ</b> trong trình duyệt bằng Whisper tiny.en, tuyệt đối không tải lên máy chủ.
+          </p>
+          <div className="voice-actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                store.settings({ sayConsent: true });
+                setAskConsent(false);
+                void start();
+              }}
+            >
+              Đồng ý &amp; Bật micro
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => setAskConsent(false)}>
+              Hủy
+            </button>
+          </div>
+        </div>
+      )}
 
       {listening && (
         <div className="say-listen">

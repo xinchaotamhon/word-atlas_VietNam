@@ -12,6 +12,15 @@ import {
   tuneCardMemory,
 } from "./cardMemory";
 import { idbGet, idbSet } from "./idb";
+import {
+  dayKey,
+  isProgressEmpty,
+  mergeProgress,
+  progressSignature,
+  type BackupEnvelope,
+} from "./progressSync";
+
+export { dayKey };
 
 export type QuizKind = "meaning" | "picture" | "listen" | "spell";
 export type Step = { id: string; kind: "intro" } | { id: string; kind: QuizKind; retry?: boolean; options?: string[] };
@@ -74,7 +83,6 @@ export interface Settings {
   dataset: "open" | "private";
   ambience: "off" | "stars" | "rain" | "sea" | "forest" | "fire" | "voyage" | "cafe";
   ambienceVolume: number;
-  splash: boolean;
   /** Asked once, ever: the learner agreed that the voice goes to the browser's speech service. */
   sayConsent: boolean;
   /** Hide every illustration, so a card can be recalled with no picture as a cue. */
@@ -96,7 +104,6 @@ export const defaultSettings: Settings = {
   dataset: "open",
   ambience: "stars",
   ambienceVolume: 0.45,
-  splash: true,
   hideArt: false,
   sayConsent: false,
 };
@@ -112,9 +119,6 @@ export const emptyProgress = (datasetId: string): Progress => ({
   session: null,
   mistakes: [],
 });
-
-export const dayKey = (d = new Date()) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 const SETTINGS_KEY = "word-atlas:settings";
 const progressKey = (id: string) => `word-atlas:v2:${id}`;
@@ -221,13 +225,14 @@ export function sanitizeSettings(v: unknown): Settings {
   if (v.dataset === "open" || v.dataset === "private") s.dataset = v.dataset;
   if (["off", "stars", "rain", "sea", "forest", "fire", "voyage", "cafe"].includes(v.ambience as string)) s.ambience = v.ambience as Settings["ambience"];
   if (num(v.ambienceVolume, 0, 1)) s.ambienceVolume = v.ambienceVolume as number;
-  if (typeof v.splash === "boolean") s.splash = v.splash;
   if (typeof v.hideArt === "boolean") s.hideArt = v.hideArt;
   if (typeof v.sayConsent === "boolean") s.sayConsent = v.sayConsent;
   return s;
 }
 
 /* ---------- store ---------- */
+
+export type FlushReason = "save" | "import" | "reset";
 
 interface State {
   progress: Progress;
@@ -241,6 +246,8 @@ let state: State = {
   saveError: false,
 };
 const listeners = new Set<() => void>();
+const flushListeners = new Set<(reason: FlushReason, snapshot: State) => void>();
+const datasetListeners = new Set<(datasetId: string) => void>();
 let saveTimer: number | undefined;
 /** Only write when this tab changed something, so idle tabs never clobber newer data. */
 let dirty = false;
@@ -251,34 +258,39 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
+export function subscribeFlush(l: (reason: FlushReason, snapshot: State) => void): () => void {
+  flushListeners.add(l);
+  return () => {
+    flushListeners.delete(l);
+  };
+}
+
+export function subscribeDatasetLoaded(l: (datasetId: string) => void): () => void {
+  datasetListeners.add(l);
+  return () => {
+    datasetListeners.delete(l);
+  };
+}
+
 function scheduleSave() {
   dirty = true;
   if (typeof window === "undefined") return;
   window.clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(flush, 250);
-}
-
-function progressEmpty(p: Progress): boolean {
-  return (
-    Object.keys(p.cards).length === 0 &&
-    Object.keys(p.atlasMemory).length === 0 &&
-    p.bookmarks.length === 0 &&
-    Object.keys(p.days).length === 0
-  );
+  saveTimer = window.setTimeout(() => flush("save"), 250);
 }
 
 async function hydrateFromIdb(datasetId: string) {
   if (typeof window === "undefined") return;
   const saved = await idbGet<unknown>(progressKey(datasetId));
-  if (!saved || dirty || state.progress.datasetId !== datasetId || !progressEmpty(state.progress)) return;
+  if (!saved || dirty || state.progress.datasetId !== datasetId || !isProgressEmpty(state.progress)) return;
   const restored = sanitizeProgress(saved, datasetId);
-  if (progressEmpty(restored)) return;
+  if (isProgressEmpty(restored)) return;
   write(progressKey(datasetId), restored);
   state = { ...state, progress: restored };
   emit();
 }
 
-export function flush() {
+export function flush(reason: FlushReason = "save") {
   if (typeof window !== "undefined") window.clearTimeout(saveTimer);
   if (!dirty) return;
   dirty = false;
@@ -293,11 +305,13 @@ export function flush() {
     state = { ...state, saveError: !ok };
     emit();
   }
+  const snapshot = state;
+  flushListeners.forEach((l) => l(reason, snapshot));
 }
 
 if (typeof window !== "undefined") {
-  window.addEventListener("pagehide", flush);
-  document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flush());
+  window.addEventListener("pagehide", () => flush("save"));
+  document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flush("save"));
   if (!read(SETTINGS_KEY)) {
     void idbGet<unknown>(SETTINGS_KEY).then((saved) => {
       if (!saved || dirty) return;
@@ -329,11 +343,15 @@ export const store = {
     return () => listeners.delete(l);
   },
   useDataset(datasetId: string) {
-    flush();
+    flush("save");
     state = { ...state, progress: sanitizeProgress(read(progressKey(datasetId)), datasetId) };
     loadedId = datasetId;
     emit();
-    void hydrateFromIdb(datasetId);
+    void hydrateFromIdb(datasetId).finally(() => {
+      if (loadedId === datasetId) {
+        datasetListeners.forEach((l) => l(datasetId));
+      }
+    });
   },
   progress(fn: (p: Progress) => Progress) {
     state = { ...state, progress: fn(state.progress) };
@@ -431,17 +449,27 @@ export function resetAtlasCard(id: string) {
 
 /* ---------- backup ---------- */
 
-export function exportBackup() {
-  flush();
+export function exportBackupObject(): BackupEnvelope {
+  flush("save");
   const { progress, settings } = state;
-  return JSON.stringify({ app: "word-atlas", version: 2, exported: new Date().toISOString(), progress: { ...progress, session: null }, settings }, null, 1);
+  return {
+    app: "word-atlas",
+    version: 2,
+    exported: new Date().toISOString(),
+    progress: { ...progress, session: null },
+    settings,
+  };
+}
+
+export function exportBackup() {
+  return JSON.stringify(exportBackupObject(), null, 1);
 }
 
 function markDirty() {
   dirty = true;
 }
 
-export function importBackup(text: string): { ok: true; cards: number } | { ok: false; error: string } {
+function parseValidatedBackup(text: string): { ok: true; progress: Progress; settings: Settings } | { ok: false; error: string } {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -453,16 +481,47 @@ export function importBackup(text: string): { ok: true; cards: number } | { ok: 
   const id = state.progress.datasetId;
   if (data.progress.datasetId !== id) return { ok: false, error: "Bản sao lưu thuộc bộ từ vựng khác, vui lòng chuyển về đúng bộ từ vựng trước." };
   const progress = sanitizeProgress({ ...data.progress, session: null }, id);
-  state = { ...state, progress, settings: { ...sanitizeSettings(data.settings), onboarded: true } };
+  const settings = sanitizeSettings(data.settings);
+  return { ok: true, progress, settings };
+}
+
+export function importBackup(text: string): { ok: true; cards: number } | { ok: false; error: string } {
+  const parsed = parseValidatedBackup(text);
+  if (!parsed.ok) return parsed;
+  state = { ...state, progress: parsed.progress, settings: { ...parsed.settings, onboarded: true } };
   emit();
   markDirty();
-  flush();
-  return { ok: true, cards: Object.keys(progress.cards).length };
+  flush("import");
+  return { ok: true, cards: Object.keys(parsed.progress.cards).length };
+}
+
+/** Non-destructively merge an external backup JSON into current state without discarding newer local reviews. */
+export function mergeBackup(text: string): { ok: true; cards: number; addedCards: number; addedAtlas: number; changed: boolean } | { ok: false; error: string } {
+  const parsed = parseValidatedBackup(text);
+  if (!parsed.ok) return parsed;
+  const localWasEmpty = isProgressEmpty(state.progress);
+  const mergedProgress = mergeProgress(state.progress, parsed.progress);
+  const baseSettings = localWasEmpty && !state.settings.onboarded ? parsed.settings : state.settings;
+  const nextSettings: Settings = {
+    ...baseSettings,
+    onboarded: state.settings.onboarded || parsed.settings.onboarded || !isProgressEmpty(mergedProgress),
+  };
+  const changed = progressSignature(mergedProgress, nextSettings) !== progressSignature(state.progress, state.settings);
+  const addedCards = Math.max(0, Object.keys(mergedProgress.cards).length - Object.keys(state.progress.cards).length);
+  const addedAtlas = Math.max(0, Object.keys(mergedProgress.atlasMemory).length - Object.keys(state.progress.atlasMemory).length);
+  if (!changed) {
+    return { ok: true, cards: Object.keys(mergedProgress.cards).length, addedCards: 0, addedAtlas: 0, changed: false };
+  }
+  state = { ...state, progress: mergedProgress, settings: nextSettings };
+  emit();
+  markDirty();
+  flush("import");
+  return { ok: true, cards: Object.keys(mergedProgress.cards).length, addedCards, addedAtlas, changed: true };
 }
 
 export function resetProgress() {
   state = { ...state, progress: emptyProgress(state.progress.datasetId) };
   emit();
   markDirty();
-  flush();
+  flush("reset");
 }

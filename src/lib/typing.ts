@@ -58,7 +58,7 @@ export function maskedCharacter(ch: string) {
   return /[A-Za-z0-9]/.test(ch) ? "·" : ch;
 }
 
-export interface PromptCell {
+interface PromptCell {
   /** The character drawn at this position. */
   ch: string;
   /** "" | "is-ok" | "is-bad" | "is-caret" */

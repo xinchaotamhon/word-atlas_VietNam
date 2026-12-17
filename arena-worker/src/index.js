@@ -8,6 +8,9 @@ const CORS = {
   "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
 };
+const MAX_WS_MSG_BYTES = 16384;
+const RATE_WINDOW_MS = 10000;
+const RATE_MAX_MSGS = 30;
 
 function randomRoomCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -38,7 +41,7 @@ export default {
       return Response.json({ ok: true, service: "word-atlas-arena-relay" }, { headers: CORS });
     }
     if (url.pathname === "/ws" && request.headers.get("Upgrade") === "websocket") {
-      const room = (url.searchParams.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
+      const room = (url.searchParams.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
       if (room) {
         const stub = env.ROOM.get(env.ROOM.idFromName(room));
         return stub.fetch(request);
@@ -126,6 +129,7 @@ export class MatchmakerDO {
 export class RoomDO {
   constructor(ctx) {
     this.ctx = ctx;
+    this.rateMap = new WeakMap();
   }
 
   async fetch(request) {
@@ -165,6 +169,31 @@ export class RoomDO {
 
   webSocketMessage(ws, rawMsg) {
     if (typeof rawMsg !== "string") return;
+    if (new TextEncoder().encode(rawMsg).byteLength > MAX_WS_MSG_BYTES) {
+      try {
+        ws.send(JSON.stringify({
+          type: "error",
+          code: "PAYLOAD_TOO_LARGE",
+          maxBytes: MAX_WS_MSG_BYTES,
+          message: "Gói tin vượt quá giới hạn 16 KB của máy chủ Đấu trường.",
+        }));
+      } catch {}
+      return;
+    }
+    const now = Date.now();
+    const recent = (this.rateMap.get(ws) || []).filter((ts) => now - ts < RATE_WINDOW_MS);
+    if (recent.length >= RATE_MAX_MSGS) {
+      try {
+        ws.send(JSON.stringify({
+          type: "error",
+          code: "RATE_LIMITED",
+          message: "Gửi tin quá nhanh (tối đa 30 tin/10 giây). Vui lòng chờ một chút rồi thử lại.",
+        }));
+      } catch {}
+      return;
+    }
+    recent.push(now);
+    this.rateMap.set(ws, recent);
     for (const other of this.ctx.getWebSockets()) {
       if (other !== ws && other.readyState === WebSocket.OPEN) {
         other.send(rawMsg);

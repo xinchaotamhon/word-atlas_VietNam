@@ -225,9 +225,10 @@ export function Arena() {
         if (pkt.type === "error") {
           connRef.current?.close();
           connRef.current = null;
-          toast(pkt.message, "warn");
-          setStatusNote(pkt.message);
-          setErrorBanner({ message: pkt.message, fromP2p: activeTransport === "p2p" });
+          const errMsg = pkt.message || "Kết nối Đấu trường bị gián đoạn hoặc vượt giới hạn tốc độ.";
+          toast(errMsg, "warn");
+          setStatusNote(errMsg);
+          setErrorBanner({ message: errMsg, fromP2p: activeTransport === "p2p" });
           updatePhase("setup");
           return;
         }

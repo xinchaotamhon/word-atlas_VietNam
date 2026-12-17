@@ -4,7 +4,7 @@
  */
 const BASE = `${import.meta.env?.BASE_URL ?? "/"}sfx/`;
 
-export type Cue = "correct" | "wrong" | "flip" | "page" | "complete" | "streak" | "start" | "tap" | "key" | "twinkle" | "fly" | "ignite";
+type Cue = "correct" | "wrong" | "flip" | "page" | "complete" | "streak" | "start" | "tap" | "key";
 export const AMBIENCE = [
   { id: "stars", label: "Bầu trời sao" },
   { id: "rain", label: "Thư viện ngày mưa" },
@@ -26,9 +26,6 @@ const CUE_GAIN: Record<Cue, number> = {
   start: 0.5,
   tap: 0.3,
   key: 0.18,
-  twinkle: 0.22,
-  fly: 0.4,
-  ignite: 0.45,
 };
 
 let ctx: AudioContext | null = null;
@@ -65,43 +62,6 @@ function load(file: string) {
 /** Warm the cue buffers after the first user gesture so the first answer isn't silent. */
 export function primeCues() {
   (Object.keys(CUE_GAIN) as Cue[]).forEach((c) => void load(`${c}.mp3`));
-}
-
-/** Fetch and decode files ahead of time (decoding works before the first user gesture). */
-export function preloadFiles(files: string[]) {
-  files.forEach((f) => void load(f));
-}
-
-/** Play any file from the sound folder; call from a user gesture so audio is allowed. */
-export async function playFile(file: string, gain = 0.6, delay = 0) {
-  const c = audio();
-  if (!c || !master) return;
-  const buf = await load(file);
-  if (!buf) return;
-  const src = c.createBufferSource();
-  const g = c.createGain();
-  g.gain.value = gain;
-  src.buffer = buf;
-  src.connect(g).connect(master);
-  if (file.startsWith("voice-") && c.state === "running") {
-    let released = false;
-    const release = () => {
-      if (released) return;
-      released = true;
-      window.clearTimeout(fallbackTimer);
-      duck(false);
-    };
-    const fallbackTimer = window.setTimeout(release, Math.ceil((delay + buf.duration + 0.25) * 1000));
-    src.onended = release;
-    if (delay > 0) {
-      window.setTimeout(() => {
-        if (!released) duck(true);
-      }, Math.round(delay * 1000));
-    } else {
-      duck(true);
-    }
-  }
-  src.start(c.currentTime + delay);
 }
 
 export async function cue(name: Cue) {
@@ -187,5 +147,3 @@ export function onAmbienceStart(fn: (id: AmbienceId) => void): () => void {
   ambienceStartListeners.add(fn);
   return () => ambienceStartListeners.delete(fn);
 }
-
-export const ambienceId = () => amb?.id ?? null;

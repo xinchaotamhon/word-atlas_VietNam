@@ -16,7 +16,7 @@ interface IndexFile {
   words: IndexRow[];
 }
 
-export const TOPICS_VI: Record<string, string> = {
+const TOPICS_VI: Record<string, string> = {
   education: "Giáo dục",
   work: "Công việc",
   technology: "Công nghệ",

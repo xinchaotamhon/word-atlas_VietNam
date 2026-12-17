@@ -1,10 +1,35 @@
-import { Download, RotateCcw, Upload } from "lucide-react";
+import { Check, Copy, Download, FileCheck2, Link2, RefreshCw, RotateCcw, Smartphone, Unlink, Upload } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useAtlas } from "../atlas/context";
+import { useMountEffect } from "../lib/useMountEffect";
+import {
+  isFileSyncSupported,
+  linkSyncFile,
+  receiveRelaySyncOnce,
+  startRelaySyncSender,
+  syncLinkedFileNow,
+  unlinkSyncFile,
+  useSyncStatus,
+  type RelaySyncHandle,
+} from "../store/localSync";
+import {
+  buildDailyProgressSummary,
+  formatDailySummaryText,
+  sanitizeSyncCode,
+  streakOf,
+} from "../store/progressSync";
 import { isMastered } from "../store/srs";
-import { dayKey, exportBackup, importBackup, resetProgress, store, useStore, type Settings } from "../store/store";
+import {
+  dayKey,
+  exportBackup,
+  importBackup,
+  mergeBackup,
+  resetProgress,
+  store,
+  useStore,
+  type Settings,
+} from "../store/store";
 import { toast } from "../ui/Toast";
-import { streakOf } from "./Today";
 
 function heatLevel(v: number): number {
   if (v === 0) return 0;
@@ -14,13 +39,45 @@ function heatLevel(v: number): number {
   return 4;
 }
 
-export function Me({ privateAvailable }: { privateAvailable: boolean }) {
+function formatClock(ts: number | null): string {
+  if (!ts) return "";
+  return new Date(ts).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+}
+
+interface MeProps {
+  privateAvailable: boolean;
+  syncCode?: string;
+}
+
+export function Me({ privateAvailable, syncCode }: MeProps) {
   const atlas = useAtlas();
   const progress = useStore((s) => s.progress);
   const settings = useStore((s) => s.settings);
   const saveError = useStore((s) => s.saveError);
-  const file = useRef<HTMLInputElement>(null);
+  const syncStatus = useSyncStatus();
+
+  const mergeFileRef = useRef<HTMLInputElement>(null);
+  const replaceFileRef = useRef<HTMLInputElement>(null);
+  const senderRef = useRef<RelaySyncHandle | null>(null);
+  const receiverRef = useRef<{ cancel: () => void } | null>(null);
+
   const [nowMs] = useState(() => Date.now());
+  const [prevSyncProp, setPrevSyncProp] = useState(syncCode);
+  const [codeInput, setCodeInput] = useState(() => syncCode ?? "");
+  const [senderCode, setSenderCode] = useState<string | null>(null);
+  const [relayBusy, setRelayBusy] = useState<"idle" | "sending" | "receiving">("idle");
+  const [relayMessage, setRelayMessage] = useState<string | null>(null);
+  const [copiedSyncLink, setCopiedSyncLink] = useState(false);
+
+  if (syncCode !== prevSyncProp) {
+    setPrevSyncProp(syncCode);
+    if (syncCode) setCodeInput(syncCode);
+  }
+
+  useMountEffect(() => () => {
+    senderRef.current?.cancel();
+    receiverRef.current?.cancel();
+  });
 
   const stats = useMemo(() => {
     const cards = Object.values(progress.cards);
@@ -36,8 +93,23 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
       start.setHours(0, 0, 0, 0);
       return cards.filter((x) => (i === 0 ? x.due <= end.getTime() : x.due >= start.getTime() && x.due <= end.getTime())).length;
     });
-    return { learned: cards.length, mastered: cards.filter(isMastered).length, reviews: r, accuracy: r ? Math.round((c / r) * 100) : 0, minutes: Math.round(t / 60), forecast };
+    return {
+      learned: cards.length,
+      mastered: cards.filter(isMastered).length,
+      reviews: r,
+      accuracy: r ? Math.round((c / r) * 100) : 0,
+      minutes: Math.round(t / 60),
+      forecast,
+    };
   }, [progress, nowMs]);
+
+  const dailySummary = useMemo(
+    () => buildDailyProgressSummary(atlas, progress, settings, nowMs),
+    [atlas, progress, settings, nowMs],
+  );
+  const summaryJson = JSON.stringify(dailySummary);
+  const summaryText = formatDailySummaryText(dailySummary);
+  const fileSyncSupported = isFileSyncSupported();
 
   const set = (patch: Partial<Settings>) => store.settings(patch);
   const download = () => {
@@ -48,25 +120,141 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
-  const restore = async (f: File) => {
+
+  const handleMergeRestore = async (f: File) => {
+    if (f.size > 30 * 1024 * 1024) return toast("Tệp quá lớn, không giống bản sao lưu học tập.", "warn");
+    const r = mergeBackup(await f.text());
+    if (!r.ok) {
+      toast(r.error, "warn");
+      return;
+    }
+    if (r.addedCards > 0 || r.addedAtlas > 0) {
+      toast(`Đã gộp thêm ${r.addedCards} từ FSRS và ${r.addedAtlas} thẻ Từ điển (tổng ${r.cards} từ)`, "ok");
+    } else if (r.changed) {
+      toast(`Đã cập nhật và đồng bộ dữ liệu (${r.cards} từ)`, "ok");
+    } else {
+      toast("Dữ liệu hiện tại đã đầy đủ và mới nhất", "info");
+    }
+  };
+
+  const handleReplaceRestore = async (f: File) => {
     if (f.size > 30 * 1024 * 1024) return toast("Tệp quá lớn, không giống bản sao lưu học tập.", "warn");
     const r = importBackup(await f.text());
-    toast(r.ok ? `Đã khôi phục ghi nhớ cho ${r.cards} từ` : r.error, r.ok ? "ok" : "warn");
+    toast(r.ok ? `Đã khôi phục ghi đè cho ${r.cards} từ` : r.error, r.ok ? "ok" : "warn");
   };
+
+  const handleLinkFile = async (mode: "open" | "create") => {
+    const res = await linkSyncFile(mode);
+    if (!res.ok) {
+      if (res.error) toast(res.error, "warn");
+      return;
+    }
+    toast(`Đã liên kết tệp tự động: ${res.fileName}`, "ok");
+  };
+
+  const handleSyncFileNow = async () => {
+    const res = await syncLinkedFileNow();
+    if (!res.ok) {
+      toast(res.error || "Không đồng bộ được tệp.", "warn");
+      return;
+    }
+    const added = (res.addedCards ?? 0) + (res.addedAtlas ?? 0);
+    toast(added > 0 ? `Đã đồng bộ thêm ${added} mục từ tệp` : "Đã đồng bộ hai chiều với tệp cục bộ", "ok");
+  };
+
+  const handleStartSendRelay = () => {
+    senderRef.current?.cancel();
+    receiverRef.current?.cancel();
+    setSenderCode(null);
+    setRelayMessage(null);
+    setRelayBusy("sending");
+    const handle = startRelaySyncSender({
+      onStatus(msg) {
+        setRelayMessage(msg);
+      },
+      onComplete() {
+        senderRef.current = null;
+        setRelayBusy("idle");
+        setSenderCode(null);
+        setRelayMessage("Đã gửi và gộp xong sang thiết bị nhận.");
+        toast("Đã gửi tiến độ sang thiết bị kia", "ok");
+      },
+      onError(err) {
+        senderRef.current = null;
+        setRelayBusy("idle");
+        setSenderCode(null);
+        setRelayMessage(err);
+        toast(err, "warn");
+      },
+    });
+    if (handle) {
+      senderRef.current = handle;
+      setSenderCode(handle.code);
+    } else {
+      setRelayBusy("idle");
+    }
+  };
+
+  const handleReceiveRelay = () => {
+    const cleanCode = sanitizeSyncCode(codeInput);
+    if (cleanCode.length < 4) {
+      toast("Hãy nhập mã đồng bộ từ thiết bị kia.", "warn");
+      return;
+    }
+    senderRef.current?.cancel();
+    receiverRef.current?.cancel();
+    setSenderCode(null);
+    setRelayBusy("receiving");
+    const handle = receiveRelaySyncOnce({
+      code: cleanCode,
+      onStatus(msg) {
+        setRelayMessage(msg);
+      },
+      onComplete(result) {
+        receiverRef.current = null;
+        setRelayBusy("idle");
+        const msg = `Đã nhận và gộp xong (${result.cards} từ, thêm ${result.addedCards} từ FSRS & ${result.addedAtlas} thẻ Từ điển).`;
+        setRelayMessage(msg);
+        toast(msg, "ok");
+      },
+      onError(err) {
+        receiverRef.current = null;
+        setRelayBusy("idle");
+        setRelayMessage(err);
+        toast(err, "warn");
+      },
+    });
+    if (handle) receiverRef.current = handle;
+    else setRelayBusy("idle");
+  };
+
+  const cancelRelay = () => {
+    senderRef.current?.cancel();
+    receiverRef.current?.cancel();
+    senderRef.current = null;
+    receiverRef.current = null;
+    setRelayBusy("idle");
+    setSenderCode(null);
+    setRelayMessage("Đã hủy phiên đồng bộ.");
+  };
+
   const maxF = Math.max(1, ...stats.forecast);
+  const syncInviteLink = senderCode
+    ? `${window.location.origin}${window.location.pathname}#/me?sync=${senderCode}`
+    : "";
 
   return (
     <div className="page me">
       <header className="page-head">
         <h1 className="display">Hồ sơ &amp; Cài đặt</h1>
-        <p className="lede">Theo dõi tiến độ FSRS, tùy chỉnh mục tiêu ngày và sao lưu dữ liệu học tập cục bộ.</p>
+        <p className="lede">Theo dõi tiến độ FSRS, tùy chỉnh mục tiêu ngày và đồng bộ dữ liệu học tập an toàn.</p>
       </header>
 
       <section className="stat-strip">
         <div>
           <dt>Chuỗi liên tục</dt>
           <dd>
-            {streakOf(progress.days)}
+            {streakOf(progress.days, nowMs)}
             <small>ngày</small>
           </dd>
         </div>
@@ -94,11 +282,25 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
         </div>
       </section>
 
+      <p
+        className="daily-sync-strip"
+        data-word-atlas-today={summaryJson}
+        data-date={dailySummary.date}
+        data-new-count={dailySummary.newCount}
+        data-review-count={dailySummary.reviewCount}
+        data-due-remaining={dailySummary.dueRemaining}
+        data-streak={dailySummary.streak}
+        data-total-learned={dailySummary.totalLearned}
+        aria-label={summaryText}
+      >
+        {summaryText}
+      </p>
+
       <div className="me-grid">
         <section className="panel">
           <h2 className="panel-title">20 tuần gần đây</h2>
           <Heatmap days={progress.days} endMs={nowMs} />
-          <p className="muted">Mỗi ô là một ngày, màu càng đậm số lượt ôn càng nhiều. Nhớ lâu dài nghĩa là độ ổn định trí nhớ vượt 21 ngày.</p>
+          <p className="muted">Mỗi ô là một ngày, màu càng đậm số lượt học và ôn càng nhiều. Nhớ lâu dài nghĩa là độ ổn định trí nhớ vượt 21 ngày.</p>
         </section>
 
         <section className="panel">
@@ -205,17 +407,93 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
         </section>
 
         <section className="panel">
-          <h2 className="panel-title">Dữ liệu &amp; Sao lưu</h2>
-          <p className="muted">Tiến độ chỉ lưu trong trình duyệt của thiết bị này: không cần tài khoản, không máy chủ. Khi đổi máy, hãy xuất sao lưu JSON và nhập lại.</p>
-          {saveError && <p className="warn-text">Trình duyệt từ chối lưu (có thể do chế độ ẩn danh hoặc đầy bộ nhớ). Vui lòng sớm xuất sao lưu.</p>}
+          <h2 className="panel-title">Dữ liệu &amp; Đồng bộ</h2>
+          <p className="muted">
+            Mặc định mỗi trình duyệt và địa chỉ web (ví dụ bản trực tuyến khác với bản chạy trên máy) giữ một bộ nhớ riêng, không tài khoản. Nếu mở một trình duyệt mới, số liệu sẽ là 0 cho tới khi đồng bộ hoặc nhập tệp JSON.
+          </p>
+
+          {syncStatus.localAutoSync === "active" && (
+            <p className="sync-status-line is-ok">
+              <FileCheck2 size={16} aria-hidden="true" />
+              <span>
+                Tự động đồng bộ cục bộ đang bật (.local)
+                {syncStatus.lastLocalSyncAt ? ` · Cập nhật lúc ${formatClock(syncStatus.lastLocalSyncAt)}` : ""}
+              </span>
+            </p>
+          )}
+
+          {syncStatus.localSyncError && (
+            <p className="warn-text">{syncStatus.localSyncError}</p>
+          )}
+
+          {syncStatus.linkedFileName && (
+            <p className={`sync-status-line ${syncStatus.linkedFilePermitted ? "is-ok" : "is-warn"}`}>
+              <Link2 size={16} aria-hidden="true" />
+              <span>
+                Tệp liên kết: <b>{syncStatus.linkedFileName}</b>
+                {syncStatus.linkedFilePermitted
+                  ? syncStatus.lastFileSyncAt
+                    ? ` · Đã lưu lúc ${formatClock(syncStatus.lastFileSyncAt)}`
+                    : " · Đang tự động lưu"
+                  : " · Bấm «Đồng bộ tệp ngay» để cấp quyền phiên này"}
+              </span>
+            </p>
+          )}
+
+          {syncStatus.linkedFileError && (
+            <p className="warn-text">{syncStatus.linkedFileError}</p>
+          )}
+
+          {saveError && (
+            <p className="warn-text">
+              Trình duyệt từ chối lưu (có thể do chế độ ẩn danh hoặc đầy bộ nhớ). Vui lòng sớm xuất sao lưu.
+            </p>
+          )}
+
           <div className="data-actions">
             <button type="button" className="btn btn-ghost" onClick={download}>
               <Download size={18} /> Xuất sao lưu
             </button>
-            <button type="button" className="btn btn-ghost" onClick={() => file.current?.click()}>
-              <Upload size={18} /> Nhập sao lưu
+            <button type="button" className="btn btn-ghost" onClick={() => mergeFileRef.current?.click()}>
+              <Upload size={18} /> Nhập &amp; gộp sao lưu
             </button>
-            <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && restore(e.target.files[0]).finally(() => (e.target.value = ""))} />
+            <input
+              ref={mergeFileRef}
+              type="file"
+              accept="application/json,.json"
+              hidden
+              onChange={(e) => e.target.files?.[0] && void handleMergeRestore(e.target.files[0]).finally(() => (e.target.value = ""))}
+            />
+
+            {fileSyncSupported && !syncStatus.linkedFileName && (
+              <>
+                <button type="button" className="btn btn-ghost" onClick={() => void handleLinkFile("create")}>
+                  <Link2 size={18} /> Liên kết tệp mới
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => void handleLinkFile("open")}>
+                  <FileCheck2 size={18} /> Chọn tệp đồng bộ
+                </button>
+              </>
+            )}
+
+            {fileSyncSupported && syncStatus.linkedFileName && (
+              <>
+                <button type="button" className="btn btn-primary" onClick={() => void handleSyncFileNow()}>
+                  <RefreshCw size={18} /> Đồng bộ tệp ngay
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    void unlinkSyncFile();
+                    toast("Đã hủy liên kết tệp tự động");
+                  }}
+                >
+                  <Unlink size={18} /> Hủy liên kết
+                </button>
+              </>
+            )}
+
             <button
               type="button"
               className="btn btn-ghost btn-danger"
@@ -229,6 +507,97 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
               <RotateCcw size={18} /> Xóa lịch sử
             </button>
           </div>
+
+          <details className="sync-details" open={Boolean(syncCode)}>
+            <summary>Đồng bộ nhanh 2 trình duyệt / thiết bị &amp; ghi đè tệp</summary>
+            <div className="sync-details-body">
+              <p className="muted">
+                Chuyển trực tiếp tiến độ giữa điện thoại và máy tính hoặc giữa bản web với bản cục bộ bằng mã 1 chạm (đi qua relay thời gian thực, không lưu trên máy chủ, gộp không mất dữ liệu cũ).
+              </p>
+              <div className="sync-relay-actions">
+                {relayBusy === "idle" ? (
+                  <button type="button" className="btn btn-primary" onClick={handleStartSendRelay}>
+                    <Smartphone size={18} /> Tạo mã gửi tiến độ
+                  </button>
+                ) : (
+                  <button type="button" className="btn btn-ghost" onClick={cancelRelay}>
+                    Hủy phiên đồng bộ
+                  </button>
+                )}
+              </div>
+
+              {senderCode && (
+                <div className="sync-code-bar">
+                  <span className="sync-code-pill" lang="en">{senderCode}</span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(syncInviteLink);
+                      setCopiedSyncLink(true);
+                      setTimeout(() => setCopiedSyncLink(false), 1800);
+                    }}
+                  >
+                    {copiedSyncLink ? <Check size={16} /> : <Copy size={16} />}
+                    {copiedSyncLink ? "Đã chép link" : "Sao chép link mở nhanh"}
+                  </button>
+                </div>
+              )}
+
+              <div className="sync-receive-row">
+                <label className="sync-field-label" htmlFor="me-sync-code">
+                  Nhận tiến độ từ mã thiết bị kia
+                </label>
+                <div className="sync-receive-controls">
+                  <input
+                    id="me-sync-code"
+                    aria-label="Nhập mã đồng bộ"
+                    className="sync-code-input"
+                    value={codeInput}
+                    onChange={(e) => setCodeInput(sanitizeSyncCode(e.target.value))}
+                    placeholder="VD: K7M4P9Q2"
+                    spellCheck={false}
+                    autoComplete="off"
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={relayBusy !== "idle"}
+                    onClick={handleReceiveRelay}
+                  >
+                    Nhận &amp; gộp
+                  </button>
+                </div>
+              </div>
+
+              {relayMessage && (
+                <p className="muted" role="status" aria-live="polite">
+                  {relayMessage}
+                </p>
+              )}
+
+              <div className="sync-replace-row">
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    if (confirm("Nhập ghi đè sẽ thay thế toàn bộ dữ liệu hiện tại bằng nội dung tệp JSON. Tiếp tục?")) {
+                      replaceFileRef.current?.click();
+                    }
+                  }}
+                >
+                  <Upload size={16} /> Khôi phục ghi đè toàn bộ từ tệp JSON
+                </button>
+                <input
+                  ref={replaceFileRef}
+                  type="file"
+                  accept="application/json,.json"
+                  hidden
+                  onChange={(e) => e.target.files?.[0] && void handleReplaceRestore(e.target.files[0]).finally(() => (e.target.value = ""))}
+                />
+              </div>
+            </div>
+          </details>
         </section>
       </div>
     </div>
@@ -257,7 +626,7 @@ function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boole
   );
 }
 
-function Heatmap({ days, endMs }: { days: Record<string, { r: number }>; endMs: number }) {
+function Heatmap({ days, endMs }: { days: Record<string, { r: number; t?: number }>; endMs: number }) {
   const weeks = 20;
   const end = new Date(endMs);
   const start = new Date(endMs);
@@ -266,13 +635,15 @@ function Heatmap({ days, endMs }: { days: Record<string, { r: number }>; endMs: 
   const d = new Date(start);
   for (let i = 0; i < (weeks + 1) * 7; i++) {
     const k = dayKey(d);
-    cells.push({ k, v: days[k]?.r ?? 0, future: d > end });
+    const stat = days[k];
+    const score = Math.max(stat?.r ?? 0, Math.floor((stat?.t ?? 0) / 60));
+    cells.push({ k, v: score, future: d > end });
     d.setDate(d.getDate() + 1);
   }
   return (
     <div className="heatmap" role="img" aria-label="Biểu đồ nhiệt học tập">
       {cells.map((c) => (
-        <span key={c.k} className={`h${c.future ? "x" : heatLevel(c.v)}`} title={`${c.k} · ${c.v} lượt`} />
+        <span key={c.k} className={`h${c.future ? "x" : heatLevel(c.v)}`} title={`${c.k} · ${c.v} điểm hoạt động`} />
       ))}
     </div>
   );
