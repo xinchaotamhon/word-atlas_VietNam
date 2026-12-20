@@ -9,15 +9,15 @@ export function About() {
     <div className="page about">
       <header className="about-hero">
         <div className="about-mark-box">
-          <Mark size={64} />
+          <Mark size={96} />
         </div>
         <div>
-          <h1 className="display">Phương pháp Tự học Tiếng Anh (K1 → K2)</h1>
+          <h1 className="display">Phương pháp Tự học Ngoại ngữ (K1 → K2)</h1>
           <p className="lede">
-            Biết từ vựng nhưng vẫn ngập ngừng khi nói xảy ra khi người học mới dừng ở nhận diện mặt chữ và ghép từng từ rời rạc. Ứng dụng kết hợp kho {atlas.count.toLocaleString()} mục từ Word Atlas với bài tập dựng câu theo khung ngữ pháp và hồi tưởng chủ động để chuyển kiến thức từ điển (K1) thành phản xạ giao tiếp và IELTS (K2).
+            Biết từ vựng nhưng vẫn ngập ngừng khi nói xảy ra khi người học mới dừng ở nhận diện mặt chữ và ghép từng từ rời rạc. Ứng dụng kết hợp kho {atlas.count.toLocaleString()} mục từ tiếng Anh mở với bài tập dựng câu theo khung ngữ pháp và hồi tưởng chủ động để chuyển kiến thức từ điển (K1) thành phản xạ giao tiếp và IELTS (K2).
           </p>
           <p className="lede">
-            Học từ, tra từ điển, ôn FSRS và chấm phát âm Whisper chạy 100% cục bộ trên trình duyệt (offline-first, không cần đăng ký, không khóa API bên ngoài). Chỉ khi bạn chủ động vào <b>Đấu trường</b> trực tuyến, tạo mã đồng bộ hai thiết bị nhất thời (qua relay không lưu dữ liệu), hoặc dán đường dẫn nhạc nền ngoài máy mới có kết nối mạng. Mã nguồn mở theo giấy phép MIT và dữ liệu theo CC BY 4.0, kế thừa kho từ điển và tranh minh họa từ dự án <b>word-atlas</b> của{" "}
+            Học từ, tra từ điển, luyện gõ chủ động kèm nghĩa/IPA/từ loại, chia động từ bất quy tắc V2–V3 và ôn FSRS chạy 100% cục bộ trên trình duyệt (offline-first, không cần đăng ký, không khóa API bên ngoài). Chỉ khi bạn chủ động tạo mã đồng bộ hai thiết bị nhất thời hoặc dán đường dẫn nhạc nền ngoài máy mới có kết nối mạng. Mã nguồn mở theo giấy phép MIT và dữ liệu theo CC BY 4.0, kế thừa kho từ điển và tranh minh họa gốc của{" "}
             <a className="link" href={UPSTREAM_URL} target="_blank" rel="noreferrer">
               @{UPSTREAM_AUTHOR} <ArrowUpRight size={13} />
             </a>
@@ -48,10 +48,10 @@ export function About() {
               <b>Ôn FSRS đúng lúc sắp quên.</b> Thuật toán FSRS lên lịch ôn theo độ ổn định trí nhớ của từng thẻ và chỉ tính điểm ở lần thử đầu tiên.
             </li>
             <li>
-              <b>Nghe phát âm cặp âm tối thiểu cục bộ.</b> File âm thanh Anh/Mỹ cùng mô hình Whisper tiny.en chạy ngay trong trình duyệt giúp kiểm tra khớp chuỗi âm và tự ghi âm đối chiếu mà không gửi giọng nói ra ngoài.
+              <b>Nghe phát âm chuẩn Anh/Mỹ &amp; tự kiểm từ loại, V2/V3.</b> Gõ xong từ mới hiện ngay nghĩa tiếng Việt, phiên âm IPA và tùy chọn nhận diện từ loại (Danh từ, Động từ, Tính từ…); riêng động từ bất quy tắc còn yêu cầu gõ thêm V2 và V3 ngay trên thẻ.
             </li>
             <li>
-              <b>Quyền riêng tư và kết nối mạng minh bạch.</b> Không tài khoản, không máy chủ lưu văn bản hay giọng nói của bạn; toàn bộ lịch sử nằm trên thiết bị, tự đồng bộ tệp cục bộ khi chạy máy cá nhân hoặc xuất/nhập JSON. Chế độ <b>Đấu trường</b> và tính năng tạo mã đồng bộ giữa hai thiết bị tùy chọn chỉ đi qua relay thời gian thực (Cloudflare Worker / Nostr công khai, không lưu trữ lịch sử) khi bạn chủ động kích hoạt; tính năng nhạc nền tùy chọn chỉ tải URL do chính bạn dán vào.
+              <b>Quyền riêng tư và kết nối mạng minh bạch.</b> Không tài khoản, không máy chủ lưu văn bản của bạn; toàn bộ lịch sử nằm trên thiết bị, tự đồng bộ tệp cục bộ khi chạy máy cá nhân hoặc xuất/nhập JSON. Tính năng tạo mã đồng bộ giữa hai thiết bị tùy chọn chỉ đi qua relay thời gian thực không lưu trữ lịch sử khi bạn chủ động kích hoạt; nhạc nền tùy chọn chỉ tải URL do chính bạn dán vào.
             </li>
           </ul>
         </section>
@@ -96,7 +96,7 @@ export function About() {
         <section className="panel">
           <h2 className="panel-title">Nguồn dữ liệu &amp; Giới hạn minh bạch</h2>
           <p className="muted">
-            Kho {atlas.count.toLocaleString()} mục từ gồm định nghĩa tiếng Việt, câu ví dụ đời sống và học thuật IELTS, cụm kết hợp từ (`col`) và họ từ (`fam`), kèm âm thanh UK/US và kiểm thử cấu trúc tự động. Bộ nhận dạng giọng nói Whisper tiny.en chỉ đối chiếu độ khớp chuỗi âm cục bộ, chưa thay thế đánh giá ngữ âm chuyên sâu của giáo viên bản xứ.
+            Kho {atlas.count.toLocaleString()} mục từ gồm định nghĩa tiếng Việt, câu ví dụ đời sống và học thuật IELTS, cụm kết hợp từ (`col`) và họ từ (`fam`), kèm âm thanh UK/US và kiểm thử cấu trúc tự động. Ứng dụng không thu âm giọng nói và không phụ thuộc mô hình AI đám mây bên ngoài.
           </p>
           <p className="muted">
             Ứng dụng không phải bộ đề chính thức của kỳ thi IELTS và không cam kết điểm số cố định; hiệu quả đến từ việc duy trì luyện tập chủ động hằng ngày.

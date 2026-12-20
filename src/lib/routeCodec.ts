@@ -14,7 +14,6 @@ export type Route =
     }
   | { page: "learn" }
   | { page: "practice"; frame?: GrammarCategoryId }
-  | { page: "arena" }
   | { page: "me"; syncCode?: string }
   | { page: "about" };
 
@@ -49,8 +48,6 @@ export function parseHashLocation(hash: string): Location {
   } else if (seg[0] === "practice") {
     const rawFrame = params.get("frame");
     route = rawFrame && isGrammarCategoryId(rawFrame) ? { page: "practice", frame: rawFrame } : { page: "practice" };
-  } else if (seg[0] === "arena") {
-    route = { page: "arena" };
   } else if (seg[0] === "me") {
     const rawSync = (params.get("sync") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
     route = rawSync.length >= 4 ? { page: "me", syncCode: rawSync } : { page: "me" };

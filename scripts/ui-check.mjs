@@ -255,7 +255,7 @@ try {
   await run(browser, { width: 1280, height: 900, query: WORD }, (page, errs) =>
     typingChecks(page, errs, { target: WORD, forbiddenHint: "", expectGrammar: false, isList: false, label: "word" }));
 
-  // Verify mode=daily persists across topic/POS filters and Arena renders cleanly
+  // Verify mode=daily persists across topic/POS filters and removed routes fall back cleanly
   const navCtx = await newIsolatedContext(browser, { width: 1280, height: 900 });
   const navPage = await navCtx.newPage();
   const navErrors = [];
@@ -415,27 +415,38 @@ try {
     `stay=${dueStayTiles}, visible=${dueHintVisible}, hint=${dueHintText.slice(0, 30)}, after=${dueTilesAfterClose}, toggle=${dueToggleStillVisible}`,
   );
 
-  // Verify 3-tab CX013 shell, goal-mode persistence, and offline Grammar-Frame Sentence Drill (C-002 + C-003)
+  // Verify 2-tab NN2-POLAROID shell, opaque scrolled header, crisp black Uncle Hồ mark, and offline Sentence Drill
   await navPage.goto(`${url}/#/`, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await navPage.waitForSelector(".today-head", { timeout: 30_000 });
+  await navPage.evaluate(() => window.scrollTo(0, 260));
+  await navPage.waitForTimeout(150);
   const shellAudit = await navPage.evaluate(() => {
     const navLinks = [...document.querySelectorAll(".topnav a")].map((a) => (a.textContent || "").trim());
     const tabLinks = [...document.querySelectorAll(".tabbar a")].map((a) => (a.textContent || "").trim());
-    const bg = getComputedStyle(document.body).backgroundColor;
+    const topbar = document.querySelector(".topbar");
+    const topbarBg = topbar ? getComputedStyle(topbar).backgroundColor : "";
+    const topbarZ = topbar ? Number(getComputedStyle(topbar).zIndex || 0) : 0;
     const themeAttr = document.documentElement.getAttribute("data-theme");
-    const svgPaths = document.querySelectorAll(".topbar svg.mark path").length;
+    const markSvg = document.querySelector(".topbar svg.mark");
+    const markPath = document.querySelector(".topbar svg.mark path");
+    const markW = markSvg ? markSvg.getBoundingClientRect().width : 0;
+    const markFill = markPath ? getComputedStyle(markPath).fill : "";
     const slopCount = document.querySelectorAll(".eyebrow, .galaxy-panel, .topics-panel, .path-panel, img[src*='hero.webp']").length;
-    return { navLinks, tabLinks, bg, themeAttr, svgPaths, slopCount };
+    return { navLinks, tabLinks, topbarBg, topbarZ, themeAttr, markW, markFill, slopCount };
   });
   check(
-    "3-tab CX013 daylight shell renders with 0 upstream Galaxy/Topics/hero slop",
-    shellAudit.navLinks.length === 3 &&
+    "2-tab shell renders with opaque header, black >=44px Uncle Hồ mark, and 0 slop",
+    shellAudit.navLinks.length === 2 &&
     shellAudit.navLinks[0] === "Hôm nay & Luyện câu" &&
     shellAudit.navLinks[1] === "Từ điển" &&
-    shellAudit.navLinks[2] === "Đấu trường" &&
-    shellAudit.tabLinks.length === 3 &&
+    shellAudit.tabLinks.length === 2 &&
+    shellAudit.topbarBg !== "" &&
+    shellAudit.topbarBg !== "rgba(0, 0, 0, 0)" &&
+    shellAudit.topbarBg !== "transparent" &&
+    shellAudit.topbarZ >= 30 &&
     shellAudit.themeAttr === "light" &&
-    shellAudit.svgPaths >= 1 &&
+    shellAudit.markW >= 44 &&
+    (shellAudit.markFill === "rgb(17, 17, 17)" || shellAudit.markFill === "rgb(0, 0, 0)") &&
     shellAudit.slopCount === 0,
     JSON.stringify(shellAudit),
   );
@@ -592,13 +603,45 @@ try {
     `rows=${totalIrregRows}, swamHits=${filteredSwamCount}, masked=${maskedCount}->${maskedAfterReveal}, sheet=${sheetWordText}`,
   );
 
-  await navPage.goto(`${url}/#/arena`, { waitUntil: "domcontentloaded", timeout: 60_000 });
-  await navPage.waitForSelector(".arena-page", { timeout: 30_000 });
-  await navPage.locator('.arena-choice-card', { hasText: 'P2P Trực tiếp' }).click();
+  // Verify outer POS badges are hidden, post-typing card reveals meaning + IPA + POS option, and irregular verbs prompt V2/V3
+  await navPage.goto(`${url}/#/atlas?q=swim`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 60_000 });
+  const outerPosCount = await navPage.locator(".tile-pos-badges, .row-pos-badges").count();
+  await navPage.locator('[aria-label^="Luyện gõ"]').first().click();
+  await navPage.waitForSelector("input.tile-typing-input", { timeout: 15_000 });
+  await navPage.locator("input.tile-typing-input").first().fill("swim");
+  await navPage.waitForTimeout(350);
+  const doneMeaningText = ((await navPage.locator(".tile-done-zh").first().textContent()) || "").trim();
+  const doneIpaText = ((await navPage.locator(".tile-done-ipa").first().textContent()) || "").trim();
+  const posChoicesCount = await navPage.locator(".tile-pos-choice").count();
+  const v2Input = navPage.locator('input[aria-label="Gõ dạng V2 (quá khứ)"]');
+  const v3Input = navPage.locator('input[aria-label="Gõ dạng V3 (phân từ 2)"]');
+  const hasIrregInputs = (await v2Input.count()) === 1 && (await v3Input.count()) === 1;
+  await v2Input.fill("swam");
+  await v3Input.fill("swum");
+  await navPage.waitForTimeout(200);
+  const irregOkText = ((await navPage.locator(".tile-irreg-ok").first().textContent()) || "").trim();
+  await navPage.locator(".tile-pos-choice", { hasText: "Động từ" }).click();
   await navPage.waitForTimeout(150);
-  const p2pReady = !(await navPage.locator('.arena-warn-box').count());
-  check("Arena P2P card active without placeholder warning", p2pReady);
-  check("Arena route renders with animal badge and zero errors", (await navPage.locator(".arena-avatar").count()) >= 1 && navErrors.length === 0, navErrors.join(" | "));
+  const posOkText = ((await navPage.locator(".tile-pos-ok").first().textContent()) || "").trim();
+  check(
+    "Atlas hides outer POS tags, reveals meaning+IPA+POS option & validates inline V2/V3 on irregular verb",
+    outerPosCount === 0 &&
+    doneMeaningText.length > 0 &&
+    !/^(v|n|adj|adv)\.\s/i.test(doneMeaningText) &&
+    doneIpaText.length > 0 &&
+    posChoicesCount === 8 &&
+    hasIrregInputs &&
+    irregOkText.includes("xong") &&
+    posOkText.includes("Từ loại") &&
+    navErrors.length === 0,
+    JSON.stringify({ outerPosCount, doneMeaningText, doneIpaText, posChoicesCount, hasIrregInputs, irregOkText, posOkText, errs: navErrors }),
+  );
+
+  // Verify legacy #/arena hash falls back cleanly to Today instead of crashing
+  await navPage.goto(`${url}/#/arena`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector(".today-head", { timeout: 30_000 });
+  check("Legacy #/arena route falls back cleanly to Today with zero errors", (await navPage.locator(".today-head").count()) === 1 && navErrors.length === 0, navErrors.join(" | "));
 
   // Verify non-secret data-word-atlas-today summary on #/ and #/me with seeded progress
   await navPage.goto(`${url}/#/`, { waitUntil: "domcontentloaded", timeout: 60_000 });

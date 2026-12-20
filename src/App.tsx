@@ -1,4 +1,4 @@
-import { BookOpen, ChevronLeft, ChevronRight, Compass, GraduationCap, Moon, RefreshCw, Search, Sun, Swords, User } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Compass, GraduationCap, Moon, RefreshCw, Search, Sun, User } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AtlasContext, useAtlas, useEntry } from "./atlas/context";
 import { loadOpenAtlas, loadPrivateAtlas } from "./atlas/data";
@@ -8,7 +8,6 @@ import { closeWord, currentLocation, go, useLocation, type Route } from "./lib/r
 import { applyAppUpdate, checkForAppUpdate, type AppVersionInfo } from "./lib/updater";
 import { AtlasPage } from "./pages/Atlas";
 import { About } from "./pages/About";
-import { Arena } from "./pages/Arena";
 import { Learn } from "./pages/Learn";
 import { Me } from "./pages/Me";
 import { Onboarding } from "./pages/Onboarding";
@@ -29,7 +28,6 @@ import { Toasts } from "./ui/Toast";
 const NAV: { page: Route["page"]; label: string; icon: typeof Compass }[] = [
   { page: "today", label: "Hôm nay & Luyện câu", icon: Compass },
   { page: "atlas", label: "Từ điển", icon: BookOpen },
-  { page: "arena", label: "Đấu trường", icon: Swords },
 ];
 
 function isNavActive(tabPage: Route["page"], currentPage: Route["page"]): boolean {
@@ -44,7 +42,7 @@ function useTheme() {
     if (theme === "system") root.removeAttribute("data-theme");
     else root.setAttribute("data-theme", theme);
     const dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0E1115" : "#F4F0E7");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0E1115" : "#EBE3D2");
   }, [theme]);
   return theme;
 }
@@ -169,7 +167,7 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
     <div className={`app ${focus ? "is-focus" : ""}`}>
       {!focus && (
         <header className="topbar">
-          <a className="topbar-logo" href="#/" aria-label="Trang chủ Tự học Tiếng Anh">
+          <a className="topbar-logo" href="#/" aria-label="Trang chủ Tự học Ngoại ngữ">
             <Logo />
           </a>
           <nav className="topnav" aria-label="Điều hướng chính">
@@ -223,7 +221,6 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
         {route.page === "atlas" && <AtlasPage route={route} />}
         {route.page === "learn" && <Learn />}
         {route.page === "practice" && <Practice initialFrame={route.frame ?? null} />}
-        {route.page === "arena" && <Arena />}
         {route.page === "me" && <Me privateAvailable={privateAvailable} syncCode={route.syncCode} />}
         {route.page === "about" && <About />}
       </main>

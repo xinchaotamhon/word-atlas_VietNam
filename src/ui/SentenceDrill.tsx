@@ -361,34 +361,46 @@ export function SentenceDrill({
             </div>
             {prompt.newWords.map((wordCue) => {
               const visibleCollocations = wordCue.collocations.slice(0, compact ? 3 : 5);
+              const wordRef = atlas.byId.get(wordCue.id);
+              const artSrc = wordRef && wordRef.media & 1 ? atlas.img(wordRef, "thumb") : null;
               return (
-                <div key={wordCue.id} style={{ display: "grid", gap: 8 }}>
-                  <div
-                    style={{
-                      display: "flex",
-                      flexWrap: "wrap",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 8,
-                    }}
-                  >
-                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 8 }}>
-                      <strong lang="en" style={{ fontSize: 19, color: "var(--ink)" }}>
-                        {wordCue.word}
-                      </strong>
-                      {wordCue.pos && <span className="chip">{wordCue.pos}</span>}
-                      {wordCue.ipa && <span className="ipa muted">{wordCue.ipa}</span>}
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-ghost"
-                      onClick={() => playWordAudio(wordCue)}
-                      aria-label={`Nghe phát âm ${wordCue.word}`}
+                <div key={wordCue.id} className={artSrc ? "sd-new-item has-art" : "sd-new-item"}>
+                  {artSrc && (
+                    <img
+                      className="sd-art-clip"
+                      src={artSrc}
+                      alt={`Minh họa ${wordCue.word}`}
+                      loading="lazy"
+                    />
+                  )}
+                  <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 8,
+                      }}
                     >
-                      <Volume2 size={16} /> Nghe
-                    </button>
+                      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 8 }}>
+                        <strong lang="en" style={{ fontSize: 19, color: "var(--ink)" }}>
+                          {wordCue.word}
+                        </strong>
+                        {wordCue.pos && <span className="chip">{wordCue.pos}</span>}
+                        {wordCue.ipa && <span className="ipa muted">{wordCue.ipa}</span>}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        onClick={() => playWordAudio(wordCue)}
+                        aria-label={`Nghe phát âm ${wordCue.word}`}
+                      >
+                        <Volume2 size={16} /> Nghe
+                      </button>
+                    </div>
+                    <p style={{ margin: 0, fontWeight: 500, color: "var(--ink)" }}>{wordCue.zh}</p>
                   </div>
-                  <p style={{ margin: 0, fontWeight: 500, color: "var(--ink)" }}>{wordCue.zh}</p>
                   {visibleCollocations.length > 0 && (
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                       {visibleCollocations.map((col) => (

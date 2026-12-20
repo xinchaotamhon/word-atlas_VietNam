@@ -86,131 +86,133 @@ export function Today() {
 
   return (
     <div className="page today">
-      <header className="today-head">
-        <div>
-          <p className="today-date">
-            {viWeekday}, ngày {todayDate.getDate()} tháng {todayDate.getMonth() + 1}
-          </p>
-          <h1 className="today-title">{greeting(todayDate.getHours())}</h1>
+      <div className="today-desk">
+        <aside className="today-pin-col">
+          <WordOfDay todayKey={todayKey} />
+        </aside>
+
+        <div className="today-notebook">
+          <header className="today-head">
+            <div>
+              <p className="today-date">
+                {viWeekday}, ngày {todayDate.getDate()} tháng {todayDate.getMonth() + 1}
+              </p>
+              <h1 className="today-title">{greeting(todayDate.getHours())}</h1>
+            </div>
+            <span className={`streak ${streak ? "is-on" : ""}`}>
+              <Flame size={16} /> Chuỗi {streak} ngày
+            </span>
+          </header>
+
+          <section className="panel goal-panel" aria-label="Mục tiêu hôm nay">
+            <div className="goal-head">
+              <h2 className="panel-title">Mục tiêu hôm nay</h2>
+              <div className="segmented goal-toggle" role="group" aria-label="Chế độ mục tiêu">
+                <button type="button" className={!isTimeGoal ? "is-on" : ""} onClick={() => store.settings({ goalMode: "words" })} aria-pressed={!isTimeGoal}>
+                  Số từ
+                </button>
+                <button type="button" className={isTimeGoal ? "is-on" : ""} onClick={() => store.settings({ goalMode: "time" })} aria-pressed={isTimeGoal}>
+                  Thời gian
+                </button>
+              </div>
+            </div>
+
+            <div className="goal-ring-row">
+              <Ring value={goalRatio} size={104} stroke={9} tone={goalRatio >= 1 ? "sage" : "terra"}>
+                <b>{isTimeGoal ? doneMinutes : doneWords}</b>
+                <small>{isTimeGoal ? `/ ${settings.dailyMinutes} phút` : `/ ${wordGoal} lượt`}</small>
+              </Ring>
+              <div className="goal-meta">
+                {active ? (
+                  <>
+                    <p className="goal-headline">Đang dở {active.steps.length - active.index} bước</p>
+                    <p className="goal-sub">Tiến độ phiên FSRS đã được lưu, bấm để tiếp tục ngay.</p>
+                  </>
+                ) : total > 0 ? (
+                  <>
+                    <p className="goal-headline">
+                      Ôn {plan.due.length} · Mới {plan.fresh.length}
+                    </p>
+                    <p className="goal-sub">Ước tính {plan.minutes} phút · Ôn thẻ đến hạn trước, học từ mới sau.</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="goal-headline">Đã xong lượt FSRS hôm nay</p>
+                    <p className="goal-sub">Bạn có thể chuyển sang luyện đặt câu bên dưới hoặc học thêm từ mới.</p>
+                  </>
+                )}
+              </div>
+              <div className="goal-actions">
+                {active || total > 0 ? (
+                  <button type="button" className="btn btn-primary btn-xl" onClick={() => start()}>
+                    {active ? "Tiếp tục học FSRS" : "Học từ & Ôn FSRS"} <ArrowRight size={18} />
+                  </button>
+                ) : (
+                  <button type="button" className="btn btn-primary btn-xl" onClick={() => start({ extra: 5 })}>
+                    Học thêm 5 từ mới <ArrowRight size={18} />
+                  </button>
+                )}
+                {!active && plan.due.length > 0 && plan.fresh.length > 0 && (
+                  <button type="button" className="btn btn-ghost" onClick={() => start({ reviewOnly: true })}>
+                    Chỉ ôn tập
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <p
+              className="goal-today-summary"
+              data-word-atlas-today={summaryJson}
+              data-date={summary.date}
+              data-new-count={summary.newCount}
+              data-review-count={summary.reviewCount}
+              data-due-remaining={summary.dueRemaining}
+              data-streak={summary.streak}
+              data-total-learned={summary.totalLearned}
+              aria-label={summaryText}
+            >
+              {summaryText}
+            </p>
+          </section>
+
+          <SentenceDrill compact initialFrame={null} onOpenFull={() => go({ page: "practice" })} />
+
+          <section className="panel streak-panel">
+            <div className="panel-head">
+              <h2 className="panel-title">Nhịp học 7 ngày</h2>
+              <span className="muted">{isTimeGoal ? "Đơn vị: phút/ngày" : "Đơn vị: lượt ôn/ngày"}</span>
+            </div>
+            <ol className="week">
+              {week.map((d) => (
+                <li
+                  key={d.k}
+                  className={`${d.value > 0 ? "is-on" : ""} ${d.today ? "is-today" : ""}`}
+                  title={`${d.k}: ${d.value} ${isTimeGoal ? "phút" : "lượt"}`}
+                >
+                  <span style={{ "--h": Math.min(1, d.value / maxWeekVal) } as React.CSSProperties} />
+                  <small>{d.label}</small>
+                </li>
+              ))}
+            </ol>
+            <dl className="mini-stats">
+              <div>
+                <dt>Đã học</dt>
+                <dd>{learned.toLocaleString()}</dd>
+              </div>
+              <div>
+                <dt>Đã thuộc</dt>
+                <dd>{mastered.toLocaleString()}</dd>
+              </div>
+              <div>
+                <dt>Hôm nay</dt>
+                <dd>
+                  {doneMinutes}
+                  <small>phút</small>
+                </dd>
+              </div>
+            </dl>
+          </section>
         </div>
-        <span className={`streak ${streak ? "is-on" : ""}`}>
-          <Flame size={16} /> Chuỗi {streak} ngày
-        </span>
-      </header>
-
-      <div className="today-primary">
-        <section className="panel goal-panel" aria-label="Mục tiêu hôm nay">
-          <div className="goal-head">
-            <h2 className="panel-title">Mục tiêu hôm nay</h2>
-            <div className="segmented goal-toggle" role="group" aria-label="Chế độ mục tiêu">
-              <button type="button" className={!isTimeGoal ? "is-on" : ""} onClick={() => store.settings({ goalMode: "words" })} aria-pressed={!isTimeGoal}>
-                Số từ
-              </button>
-              <button type="button" className={isTimeGoal ? "is-on" : ""} onClick={() => store.settings({ goalMode: "time" })} aria-pressed={isTimeGoal}>
-                Thời gian
-              </button>
-            </div>
-          </div>
-
-          <div className="goal-ring-row">
-            <Ring value={goalRatio} size={112} stroke={8} tone={goalRatio >= 1 ? "sage" : "terra"}>
-              <b>{isTimeGoal ? doneMinutes : doneWords}</b>
-              <small>{isTimeGoal ? `/ ${settings.dailyMinutes} phút` : `/ ${wordGoal} lượt`}</small>
-            </Ring>
-            <div className="goal-meta">
-              {active ? (
-                <>
-                  <p className="goal-headline">Đang dở {active.steps.length - active.index} bước</p>
-                  <p className="goal-sub">Tiến độ phiên FSRS đã được lưu, bấm để tiếp tục ngay.</p>
-                </>
-              ) : total > 0 ? (
-                <>
-                  <p className="goal-headline">
-                    Ôn {plan.due.length} · Mới {plan.fresh.length}
-                  </p>
-                  <p className="goal-sub">Ước tính {plan.minutes} phút · Ôn thẻ đến hạn trước, học từ mới sau.</p>
-                </>
-              ) : (
-                <>
-                  <p className="goal-headline">Đã xong lượt FSRS hôm nay</p>
-                  <p className="goal-sub">Bạn có thể chuyển sang luyện đặt câu bên cạnh hoặc học thêm từ mới.</p>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="goal-actions">
-            {active || total > 0 ? (
-              <button type="button" className="btn btn-primary btn-xl" onClick={() => start()}>
-                {active ? "Tiếp tục học FSRS" : "Học từ & Ôn FSRS"} <ArrowRight size={18} />
-              </button>
-            ) : (
-              <button type="button" className="btn btn-primary btn-xl" onClick={() => start({ extra: 5 })}>
-                Học thêm 5 từ mới <ArrowRight size={18} />
-              </button>
-            )}
-            {!active && plan.due.length > 0 && plan.fresh.length > 0 && (
-              <button type="button" className="btn btn-ghost" onClick={() => start({ reviewOnly: true })}>
-                Chỉ ôn tập
-              </button>
-            )}
-          </div>
-          <p
-            className="goal-today-summary"
-            data-word-atlas-today={summaryJson}
-            data-date={summary.date}
-            data-new-count={summary.newCount}
-            data-review-count={summary.reviewCount}
-            data-due-remaining={summary.dueRemaining}
-            data-streak={summary.streak}
-            data-total-learned={summary.totalLearned}
-            aria-label={summaryText}
-          >
-            {summaryText}
-          </p>
-        </section>
-
-        <SentenceDrill compact initialFrame={null} onOpenFull={() => go({ page: "practice" })} />
-      </div>
-
-      <div className="today-secondary">
-        <section className="panel streak-panel">
-          <div className="panel-head">
-            <h2 className="panel-title">Nhịp học 7 ngày</h2>
-            <span className="muted">{isTimeGoal ? "Đơn vị: phút/ngày" : "Đơn vị: lượt ôn/ngày"}</span>
-          </div>
-          <ol className="week">
-            {week.map((d) => (
-              <li
-                key={d.k}
-                className={`${d.value > 0 ? "is-on" : ""} ${d.today ? "is-today" : ""}`}
-                title={`${d.k}: ${d.value} ${isTimeGoal ? "phút" : "lượt"}`}
-              >
-                <span style={{ "--h": Math.min(1, d.value / maxWeekVal) } as React.CSSProperties} />
-                <small>{d.label}</small>
-              </li>
-            ))}
-          </ol>
-          <dl className="mini-stats">
-            <div>
-              <dt>Đã học</dt>
-              <dd>{learned.toLocaleString()}</dd>
-            </div>
-            <div>
-              <dt>Đã thuộc</dt>
-              <dd>{mastered.toLocaleString()}</dd>
-            </div>
-            <div>
-              <dt>Hôm nay</dt>
-              <dd>
-                {doneMinutes}
-                <small>phút</small>
-              </dd>
-            </div>
-          </dl>
-        </section>
-
-        <WordOfDay todayKey={todayKey} />
       </div>
     </div>
   );
@@ -235,7 +237,7 @@ function WordOfDay({ todayKey }: { todayKey: string }) {
       onKeyDown={(e) => e.key === "Enter" && openWord(pick.id)}
       aria-label={`Từ vựng hôm nay: ${pick.word}`}
     >
-      <Illustration src={atlas.img(pick)} word={pick.word} topic={pick.topic} className="wotd-art" />
+      <Illustration src={atlas.img(pick)} word={pick.word} topic={pick.topic} className="wotd-art" eager />
       <div className="wotd-body">
         <h2 className="panel-title">Từ vựng hôm nay</h2>
         <p className="wotd-word" lang="en">

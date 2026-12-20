@@ -61,8 +61,6 @@ def allowed(rel: Path) -> bool:
         return False
     if p[0] == "tests":
         return rel.suffix in {".json", ".ts", ".mjs"}
-    if p[0] == "arena-worker":
-        return name in {"arena-worker/README.md", "arena-worker/wrangler.toml", "arena-worker/src/index.js"}
     if p[0] == "scripts":
         return (len(p) == 2 and p[1] in SCRIPTS) or (len(p) == 3 and p[1] == "atlas" and p[2] in ATLAS_SCRIPTS)
     if p[0] == "docs":
@@ -84,8 +82,6 @@ def allowed(rel: Path) -> bool:
             return len(inner) == 2 and rel.suffix == ".mp3"
         if inner[0] == "brand":
             return len(inner) == 2 and rel.suffix in {".webp", ".jpg"}
-        if inner[0] == "asr":
-            return rel.suffix in {".js", ".mjs", ".wasm", ".onnx", ".json"}
         if inner[0] == "atlas":
             sub = inner[1:]
             if sub in {("index.json",), ("sentences-daily.json",), ("sentences-ielts.json",)}:

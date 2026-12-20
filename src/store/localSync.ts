@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from "react";
-import { normalizeRelayWsUrl, readRelayUrl } from "../lib/arena";
 import { idbGet, idbSet } from "./idb";
 import {
   buildSyncCode,
@@ -31,8 +30,36 @@ export interface SyncStatusState {
 
 const SYNC_FILE_HANDLE_KEY = "word-atlas:sync-file-handle";
 const DISABLE_LOCAL_SYNC_KEY = "word-atlas:disable-local-sync";
+const RELAY_STORAGE_KEY = "word-atlas:arena-relay";
+const DEFAULT_RELAY_URL = (
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_ARENA_RELAY_URL ||
+  "https://word-atlas-arena-relay.xinchao-tamhon.workers.dev"
+).trim();
 const LOCAL_PULL_COOLDOWN_MS = 5000;
 const RELAY_CHUNK_DELAY_MS = 350;
+
+function readRelayUrl(): string {
+  try {
+    const saved = localStorage.getItem(RELAY_STORAGE_KEY)?.trim();
+    return saved || DEFAULT_RELAY_URL;
+  } catch {
+    return DEFAULT_RELAY_URL;
+  }
+}
+
+function normalizeRelayWsUrl(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim().replace(/\/+$/, "");
+  if (!trimmed) return null;
+  try {
+    const u = new URL(trimmed.startsWith("ws") ? trimmed : trimmed.startsWith("http") ? trimmed : `https://${trimmed}`);
+    u.protocol = u.protocol === "http:" || u.protocol === "ws:" ? "ws:" : "wss:";
+    u.pathname = "/ws";
+    u.search = "";
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
 
 function isLoopbackHostEarly(): boolean {
   if (typeof window === "undefined") return false;
@@ -201,14 +228,14 @@ export async function linkSyncFile(mode: "open" | "create"): Promise<{
     return { ok: false, error: "Trình duyệt này chưa hỗ trợ File System Access API." };
   }
   const w = window as PickerWindowLike;
-  const types = [{ description: "Word Atlas JSON", accept: { "application/json": [".json"] } }];
+  const types = [{ description: "Tự học Ngoại ngữ JSON", accept: { "application/json": [".json"] } }];
   let handle: FileHandleLike | undefined;
   try {
     if (mode === "open" && w.showOpenFilePicker) {
       const picked = await w.showOpenFilePicker({ multiple: false, types });
       handle = picked[0];
     } else if (w.showSaveFilePicker) {
-      handle = await w.showSaveFilePicker({ suggestedName: "word-atlas-sync.json", types });
+      handle = await w.showSaveFilePicker({ suggestedName: "tu-hoc-ngoai-ngu-sync.json", types });
     }
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {

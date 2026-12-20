@@ -8,6 +8,8 @@ import {
   IRREGULAR_VERBS,
   countIrregularPatterns,
   filterIrregularVerbs,
+  lookupIrregularVerb,
+  matchesVerbForm,
   primaryVerbForm,
 } from "./irregularVerbs";
 
@@ -72,6 +74,22 @@ test("filterIrregularVerbs searches V1/V2/V3/Vietnamese (diacritics-tolerant) an
   const onlyAba = filterIrregularVerbs(IRREGULAR_VERBS, "", "ABA");
   assert.ok(onlyAba.length >= 3);
   assert.equal(onlyAba.every((v) => v.pattern === "ABA"), true);
+});
+
+test("lookupIrregularVerb and matchesVerbForm handle case and slash variants", () => {
+  const be = lookupIrregularVerb("Be");
+  assert.ok(be);
+  assert.equal(matchesVerbForm("was", be.v2), true);
+  assert.equal(matchesVerbForm("WERE", be.v2), true);
+  assert.equal(matchesVerbForm("was / were", be.v2), true);
+  assert.equal(matchesVerbForm("is", be.v2), false);
+  assert.equal(matchesVerbForm("been", be.v3), true);
+  const get = lookupIrregularVerb("get");
+  assert.ok(get);
+  assert.equal(matchesVerbForm("got", get.v3), true);
+  assert.equal(matchesVerbForm("gotten", get.v3), true);
+  assert.equal(matchesVerbForm("", get.v2), false);
+  assert.equal(lookupIrregularVerb("library"), undefined);
 });
 
 test("Safari/WebKit compliance: zero regex lookbehind in irregularVerbs.ts", () => {

@@ -4,7 +4,7 @@ setlocal
 cd /d "%~dp0" || exit /b 1
 
 echo ========================================================
-echo          WORD ATLAS - START LOCAL PREVIEW / DEV
+echo          TU HOC NGOAI NGU - START LOCAL PREVIEW / DEV
 echo ========================================================
 echo.
 echo Local app URL: http://localhost:5188

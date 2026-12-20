@@ -35,7 +35,7 @@ export function Onboarding() {
     <div className="onboard" role="dialog" aria-modal="true" aria-label="Thiết lập lộ trình học">
       <div className="onboard-card">
         <div className="onboard-top">
-          <Logo />
+          <Logo markSize={58} />
         </div>
         <div className="onboard-body">
           <div>

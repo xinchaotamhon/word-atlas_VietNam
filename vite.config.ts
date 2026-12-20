@@ -285,7 +285,7 @@ function localProgressSync(
           obj.backup.version !== 2 ||
           typeof obj.backup.progress?.datasetId !== "string"
         ) {
-          sendJson(res, 400, { ok: false, error: "Invalid Word Atlas backup payload" });
+          sendJson(res, 400, { ok: false, error: "Invalid backup payload" });
           return;
         }
         writeAtomicJson(progressFile, obj.backup);

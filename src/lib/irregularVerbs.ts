@@ -194,6 +194,28 @@ export function primaryVerbForm(form: string): string {
   return first.trim();
 }
 
+const IRREGULAR_BY_V1: ReadonlyMap<string, IrregularVerb> = new Map(
+  IRREGULAR_VERBS.map((verb) => [verb.v1.toLowerCase(), verb]),
+);
+
+/** Lookup an irregular verb entry by its base form (V1), case-insensitively. */
+export function lookupIrregularVerb(word: string): IrregularVerb | undefined {
+  return IRREGULAR_BY_V1.get(word.trim().toLowerCase());
+}
+
+/** Check whether a learner's typed input matches an irregular verb column (accepting slash variants like `was / were`). */
+export function matchesVerbForm(input: string, expected: string): boolean {
+  const norm = input.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!norm) return false;
+  const full = expected.trim().toLowerCase().replace(/\s+/g, " ");
+  if (norm === full) return true;
+  const variants = expected
+    .split("/")
+    .map((part) => part.trim().toLowerCase().replace(/\s+/g, " "))
+    .filter(Boolean);
+  return variants.includes(norm);
+}
+
 /** Normalize Latin + Vietnamese text for diacritics-insensitive substring search. */
 export function normalizeSearchText(raw: string): string {
   return raw

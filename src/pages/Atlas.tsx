@@ -1,4 +1,4 @@
-import { ArrowRightLeft, BookMarked, BookOpen, Coffee, Eye, EyeOff, GraduationCap, Grid3x3, Image as ImageIcon, ImageOff, Keyboard, List, Maximize2, Mic, Search, Shuffle, Volume2, X } from "lucide-react";
+import { ArrowRightLeft, BookMarked, BookOpen, Coffee, Eye, EyeOff, GraduationCap, Grid3x3, Image as ImageIcon, ImageOff, Keyboard, List, Maximize2, Search, Shuffle, Volume2, X } from "lucide-react";
 import { clean, firstMismatchChar, promptCells, same, typingDelta } from "../lib/typing";
 import { cue } from "../lib/sound";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -7,6 +7,7 @@ import type { Atlas, WordRef } from "../atlas/types";
 import { play } from "../lib/audio";
 import { buildGrammarQuiz, classifyDailyGrammar, GRAMMAR_CATEGORIES } from "../lib/grammar";
 import { morphFrom } from "../lib/motion";
+import { lookupIrregularVerb, matchesVerbForm } from "../lib/irregularVerbs";
 import { POS_FILTERS, wordHasPos } from "../lib/pos";
 import { go, openWord, type Route } from "../lib/router";
 import { hashSeed, shuffle, splitHighlight } from "../lib/text";
@@ -27,7 +28,6 @@ import { EntryView } from "../ui/EntryView";
 import { GrammarReference } from "../ui/GrammarReference";
 import { Illustration } from "../ui/Illustration";
 import { IrregularVerbsView } from "../ui/IrregularVerbs";
-import { PronounceCheck } from "../ui/PronounceCheck";
 import { searchAtlas } from "../ui/Palette";
 import { Speak } from "../ui/Speak";
 import { toast } from "../ui/Toast";
@@ -950,8 +950,25 @@ function CardFreqRail({
   );
 }
 
+const SHORT_POS_LABELS: Readonly<Record<string, string>> = {
+  n: "Danh từ",
+  v: "Động từ",
+  adj: "Tính từ",
+  adv: "Trạng từ",
+  prep: "Giới từ",
+  conj: "Liên từ",
+  pron: "Đại từ",
+  other: "Khác",
+};
+
+/** Remove leading English POS prefixes (`n.`, `v.`, `adj.`, `n./v.`) so the meaning never spoils the POS quiz. */
+function stripLeadingPosPrefix(zh: string): string {
+  const cleaned = zh.replace(/^(?:\s*(?:n|v|vt|vi|adj|adv|prep|conj|pron|det|num|int|interj|aux|abbr)\.\s*[,/]?\s*)+/i, "").trim();
+  return cleaned || zh;
+}
+
 function TypingFollowup({
-  wordId,
+  wordRef,
   studyMode,
   target,
   mem,
@@ -963,7 +980,7 @@ function TypingFollowup({
   onSkipGrammar,
   onCloseCard,
 }: {
-  wordId: string;
+  wordRef: WordRef;
   studyMode: StudyMode;
   target: string;
   mem: CardMemory | undefined;
@@ -976,116 +993,312 @@ function TypingFollowup({
   onCloseCard: () => void;
 }) {
   const quiz = useMemo(() => buildGrammarQuiz(target), [target]);
+  const irreg = useMemo(() => lookupIrregularVerb(wordRef.word), [wordRef.word]);
   const stageIdx = clampStage(mem?.stage ?? 0);
+  const [posSolved, setPosSolved] = useState(false);
+  const [posWrong, setPosWrong] = useState<string[]>([]);
+  const [posSkipped, setPosSkipped] = useState(false);
+  const [v2Val, setV2Val] = useState("");
+  const [v3Val, setV3Val] = useState("");
+  const [irregRevealed, setIrregRevealed] = useState(false);
+  const v3InputRef = useRef<HTMLInputElement>(null);
+
+  const hasPos = Boolean(wordRef.pos && wordRef.pos.length > 0);
+  const v2Ok = Boolean(irreg && (irregRevealed || matchesVerbForm(v2Val, irreg.v2)));
+  const v3Ok = Boolean(irreg && (irregRevealed || matchesVerbForm(v3Val, irreg.v3)));
+  const irregDone = Boolean(irreg && v2Ok && v3Ok);
+
+  const handlePosPick = (code: string) => {
+    if (posSolved || posWrong.includes(code)) return;
+    if (wordHasPos(wordRef, code)) {
+      setPosSolved(true);
+      void cue("correct");
+    } else {
+      setPosWrong((prev) => (prev.includes(code) ? prev : [...prev, code]));
+      void cue("wrong");
+    }
+  };
+
+  const handleV2Change = (val: string) => {
+    setV2Val(val);
+    if (irreg && matchesVerbForm(val, irreg.v2)) {
+      void cue("correct");
+      if (!matchesVerbForm(v3Val, irreg.v3)) {
+        v3InputRef.current?.focus();
+      }
+    }
+  };
+
+  const handleV3Change = (val: string) => {
+    setV3Val(val);
+    if (irreg && matchesVerbForm(val, irreg.v3)) {
+      void cue("correct");
+    }
+  };
+
+  const closeBtn = (
+    <span
+      role="button"
+      tabIndex={0}
+      className="tile-mem-close"
+      onClick={(e) => {
+        e.stopPropagation();
+        onCloseCard();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.stopPropagation();
+          onCloseCard();
+        }
+      }}
+    >
+      Đóng
+    </span>
+  );
+
+  const meaningDisplay = wordRef.zh
+    ? (hasPos && !posSolved && !posSkipped ? stripLeadingPosPrefix(wordRef.zh) : wordRef.zh)
+    : "";
+
+  const detailsBlock = (
+    <div className="tile-revealed-info" onClick={(e) => e.stopPropagation()}>
+      <div className="tile-meaning-ipa">
+        {wordRef.ipa && <span className="tile-done-ipa ipa">{wordRef.ipa}</span>}
+        {meaningDisplay && <span className="tile-done-zh">{meaningDisplay}</span>}
+      </div>
+
+      {hasPos && !posSkipped && (
+        <div className="tile-pos-quiz">
+          {posSolved ? (
+            <div className="tile-pos-ok" role="status">
+              ✓ Từ loại: {wordRef.pos?.join(", ")}
+            </div>
+          ) : (
+            <>
+              <div className="tile-mem-mini-row">
+                <span className="tile-pos-label">Từ loại (tùy chọn):</span>
+                <span
+                  role="button"
+                  tabIndex={0}
+                  className="tile-pos-skip"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setPosSkipped(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.stopPropagation();
+                      setPosSkipped(true);
+                    }
+                  }}
+                >
+                  Bỏ qua
+                </span>
+              </div>
+              <div className="tile-pos-choices" role="group" aria-label="Chọn từ loại">
+                {POS_FILTERS.map(([code]) => {
+                  const isWrong = posWrong.includes(code);
+                  return (
+                    <span
+                      key={`${wordRef.id}-pos-${code}`}
+                      role="button"
+                      tabIndex={isWrong ? -1 : 0}
+                      className={`tile-pos-choice ${isWrong ? "is-wrong" : ""}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handlePosPick(code);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !isWrong) {
+                          e.stopPropagation();
+                          handlePosPick(code);
+                        }
+                      }}
+                    >
+                      {SHORT_POS_LABELS[code] || code}
+                    </span>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {irreg && (
+        <div className="tile-irreg-drill" onClick={(e) => e.stopPropagation()}>
+          <div className="tile-mem-mini-row">
+            <span className={`tile-irreg-label ${irregDone ? "tile-irreg-ok" : ""}`}>
+              {irregDone
+                ? `✓ Bất quy tắc (${irreg.pattern}): xong!`
+                : `Động từ bất quy tắc (${irreg.pattern}):`}
+            </span>
+            {!irregDone && (
+              <span
+                role="button"
+                tabIndex={0}
+                className="tile-irreg-reveal"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIrregRevealed(true);
+                  setV2Val(irreg.v2);
+                  setV3Val(irreg.v3);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.stopPropagation();
+                    setIrregRevealed(true);
+                    setV2Val(irreg.v2);
+                    setV3Val(irreg.v3);
+                  }
+                }}
+              >
+                Hiện V2/V3
+              </span>
+            )}
+          </div>
+          <div className="tile-irreg-inputs">
+            <label className={`tile-irreg-field ${v2Ok ? "is-ok" : ""}`}>
+              <span>V2{v2Ok ? ` ✓ ${irreg.v2}` : ""}</span>
+              <input
+                type="text"
+                className="tile-irreg-input"
+                value={v2Val}
+                readOnly={v2Ok}
+                placeholder="Quá khứ"
+                autoCapitalize="off"
+                autoCorrect="off"
+                autoComplete="off"
+                spellCheck={false}
+                aria-label="Gõ dạng V2 (quá khứ)"
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => handleV2Change(e.target.value)}
+                onKeyDown={(e) => {
+                  e.stopPropagation();
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    v3InputRef.current?.focus();
+                  } else if (e.key === "Escape") {
+                    onCloseCard();
+                  }
+                }}
+              />
+            </label>
+            <label className={`tile-irreg-field ${v3Ok ? "is-ok" : ""}`}>
+              <span>V3{v3Ok ? ` ✓ ${irreg.v3}` : ""}</span>
+              <input
+                ref={v3InputRef}
+                type="text"
+                className="tile-irreg-input"
+                value={v3Val}
+                readOnly={v3Ok}
+                placeholder="Phân từ 2"
+                autoCapitalize="off"
+                autoCorrect="off"
+                autoComplete="off"
+                spellCheck={false}
+                aria-label="Gõ dạng V3 (phân từ 2)"
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => handleV3Change(e.target.value)}
+                onKeyDown={(e) => {
+                  e.stopPropagation();
+                  if (e.key === "Escape") {
+                    onCloseCard();
+                  }
+                }}
+              />
+            </label>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 
   if (studyMode === "daily" && (requireGrammar || !grammarSkipped)) {
     if (grammarSolved) {
       return (
-        <div className="tile-grammar-box" onClick={(e) => e.stopPropagation()}>
-          <div className="tile-mem-mini-row">
-            <span className="tile-grammar-ok">✓ {quiz.answer.label}</span>
-            <span
-              role="button"
-              tabIndex={0}
-              className="tile-mem-close"
-              onClick={(e) => {
-                e.stopPropagation();
-                onCloseCard();
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.stopPropagation();
-                  onCloseCard();
-                }
-              }}
-            >
-              Đóng
-            </span>
+        <>
+          {detailsBlock}
+          <div className="tile-grammar-box" onClick={(e) => e.stopPropagation()}>
+            <div className="tile-mem-mini-row">
+              <span className="tile-grammar-ok">✓ {quiz.answer.label}</span>
+              {closeBtn}
+            </div>
+            <div className="tile-grammar-hint">{quiz.answer.hint}</div>
           </div>
-          <div className="tile-grammar-hint">{quiz.answer.hint}</div>
-        </div>
+        </>
       );
     }
 
     return (
-      <div className="tile-grammar-box" onClick={(e) => e.stopPropagation()}>
-        <div className="tile-mem-mini-row">
-          <div className="tile-grammar-label">
-            {requireGrammar ? "Ôn ngữ pháp (chọn đúng):" : "Ngữ pháp (tùy chọn):"}
-          </div>
-          {!requireGrammar && (
-            <span
-              role="button"
-              tabIndex={0}
-              className="tile-mem-close"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSkipGrammar();
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.stopPropagation();
-                  onSkipGrammar();
-                }
-              }}
-            >
-              Bỏ qua
-            </span>
-          )}
-        </div>
-        <div className="tile-grammar-choices" role="group" aria-label="Chọn dạng ngữ pháp">
-          {quiz.choices.map((c) => {
-            const isWrong = grammarWrong.includes(c.id);
-            return (
+      <>
+        {detailsBlock}
+        <div className="tile-grammar-box" onClick={(e) => e.stopPropagation()}>
+          <div className="tile-mem-mini-row">
+            <div className="tile-grammar-label">
+              {requireGrammar ? "Ôn ngữ pháp (chọn đúng):" : "Ngữ pháp (tùy chọn):"}
+            </div>
+            {!requireGrammar && (
               <span
-                key={`${wordId}-${c.id}`}
                 role="button"
-                tabIndex={isWrong ? -1 : 0}
-                className={`tile-grammar-btn ${isWrong ? "is-wrong" : ""}`}
+                tabIndex={0}
+                className="tile-mem-close"
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (!isWrong) onPickGrammar(c.id, quiz.answer.id);
+                  onSkipGrammar();
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !isWrong) {
+                  if (e.key === "Enter") {
                     e.stopPropagation();
-                    onPickGrammar(c.id, quiz.answer.id);
+                    onSkipGrammar();
                   }
                 }}
-                title={c.hint}
               >
-                {c.label}
+                Bỏ qua
               </span>
-            );
-          })}
+            )}
+          </div>
+          <div className="tile-grammar-choices" role="group" aria-label="Chọn dạng ngữ pháp">
+            {quiz.choices.map((c) => {
+              const isWrong = grammarWrong.includes(c.id);
+              return (
+                <span
+                  key={`${wordRef.id}-${c.id}`}
+                  role="button"
+                  tabIndex={isWrong ? -1 : 0}
+                  className={`tile-grammar-btn ${isWrong ? "is-wrong" : ""}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!isWrong) onPickGrammar(c.id, quiz.answer.id);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !isWrong) {
+                      e.stopPropagation();
+                      onPickGrammar(c.id, quiz.answer.id);
+                    }
+                  }}
+                  title={c.hint}
+                >
+                  {c.label}
+                </span>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      </>
     );
   }
 
   return (
-    <div className="tile-mem-mini" onClick={(e) => e.stopPropagation()}>
-      <div className="tile-mem-mini-row">
-        <span className="tile-mem-due">Đã hẹn · Mốc {CARD_STAGE_LABELS[stageIdx]}</span>
-        <span
-          role="button"
-          tabIndex={0}
-          className="tile-mem-close"
-          onClick={(e) => {
-            e.stopPropagation();
-            onCloseCard();
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.stopPropagation();
-              onCloseCard();
-            }
-          }}
-        >
-          Đóng
-        </span>
+    <>
+      {detailsBlock}
+      <div className="tile-mem-mini" onClick={(e) => e.stopPropagation()}>
+        <div className="tile-mem-mini-row">
+          <span className="tile-mem-due">Đã hẹn · Mốc {CARD_STAGE_LABELS[stageIdx]}</span>
+          {closeBtn}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -1100,7 +1313,6 @@ function useInlineTyping({
   onDismissCard,
   onPassCard,
   onMissCard,
-  onStopSaying,
 }: {
   atlas: Atlas;
   studyMode: StudyMode;
@@ -1111,7 +1323,6 @@ function useInlineTyping({
   onDismissCard: (id: string) => void;
   onPassCard: (id: string, customPace?: number) => CardMemory;
   onMissCard: (id: string) => { memory: CardMemory; demoted: boolean };
-  onStopSaying: () => void;
 }) {
   const [typingId, setTypingId] = useState<string | null>(null);
   const [typedValue, setTypedValue] = useState<string>("");
@@ -1152,7 +1363,6 @@ function useInlineTyping({
       closeTyping(w.id);
     } else {
       if (typingId) onDismissCard(typingId);
-      onStopSaying();
       setTypingId(w.id);
       resetTypingState();
       onKeepCard(w.id);
@@ -1316,12 +1526,8 @@ function VirtualGrid({
   const timerIpaRef = useRef<Record<string, number>>({});
   const timerArtRef = useRef<Record<string, number>>({});
 
-  // Inline pronunciation check: one tap on the card, no panel in between.
-  const [sayingId, setSayingId] = useState<string | null>(null);
-
   const {
     typingId,
-    setTypingId,
     typedValue,
     isSuccess,
     answerShown,
@@ -1350,14 +1556,7 @@ function VirtualGrid({
     onDismissCard,
     onPassCard,
     onMissCard,
-    onStopSaying: () => setSayingId(null),
   });
-
-  const toggleSaying = (w: WordRef, e: React.SyntheticEvent) => {
-    e.stopPropagation();
-    setTypingId(null);
-    setSayingId((id) => (id === w.id ? null : w.id));
-  };
 
   /** Uncover one picture for a second, the same window the eye button uses for the word. */
   const peekArt = (w: WordRef, e: React.SyntheticEvent) => {
@@ -1440,7 +1639,6 @@ function VirtualGrid({
         const isPeekingIpa = !!peekingIpa[w.id];
         const isPeekingArt = !!peekingArt[w.id];
         const isTyping = typingId === w.id;
-        const isSaying = sayingId === w.id;
         const showWord = !hideWords || isPeeking;
         const showIpa = !hideWords || isPeeking || isPeekingIpa;
         const sentencePair = sentences?.[w.id];
@@ -1448,39 +1646,12 @@ function VirtualGrid({
         const sentenceZh = sentencePair?.[1] || "";
         const target = isSentence ? (sentenceEn || w.word) : w.word;
         const mem = atlasMemory[w.id];
-        const isMemDone = !!mem && mem.due > now && !isTyping && !isSaying;
+        const isMemDone = !!mem && mem.due > now && !isTyping;
         const tileAudio = getStudyAudio(atlas, studyMode, w, sentenceEn, accent);
         const isSelected = selectedId === w.id;
 
         let tileBody: React.ReactNode;
-        if (isSaying) {
-          tileBody = (
-            <span className="tile-text tile-inline-say" onClick={(e) => e.stopPropagation()}>
-              <span className="tile-say-word" lang="en">
-                {w.word}
-              </span>
-              {isSentence && sentenceEn ? (
-                <span className="tile-say-sentence" lang="en">
-                  {sentenceEn}
-                </span>
-              ) : null}
-              <PronounceCheck
-                compact
-                word={w.word}
-                ipa={w.ipa}
-                sentence={isSentence ? sentenceEn || null : null}
-                nativeSrc={
-                  studyMode === "daily"
-                    ? atlas.audio(w, "ex")
-                    : studyMode === "ielts"
-                      ? atlas.audio(w, "ex2")
-                      : atlas.audio(w, "uk")
-                }
-                onClose={() => setSayingId(null)}
-              />
-            </span>
-          );
-        } else if (isTyping) {
+        if (isTyping) {
           tileBody = (
             <span
               className="tile-text tile-inline-typing"
@@ -1601,7 +1772,7 @@ function VirtualGrid({
               )}
               {isSuccess && (
                 <TypingFollowup
-                  wordId={w.id}
+                  wordRef={w}
                   studyMode={studyMode}
                   target={target}
                   mem={mem}
@@ -1650,15 +1821,6 @@ function VirtualGrid({
                   {showWord ? w.word : "••••••"}
                 </span>
                 <div className="tile-actions">
-                  {w.pos && w.pos.length > 0 && (
-                    <span className="tile-pos-badges" title={`Từ loại: ${w.pos.join(", ")}`}>
-                      {w.pos.map((p) => (
-                        <span key={p} className="tile-pos-tag">
-                          {p}
-                        </span>
-                      ))}
-                    </span>
-                  )}
                   {hideWords && (
                     <>
                       <span
@@ -1701,19 +1863,6 @@ function VirtualGrid({
                     aria-label="Luyện gõ câu này"
                   >
                     <Keyboard size={13} />
-                  </span>
-                  <span
-                    className={`tile-peek-btn tile-voice-btn ${isSaying ? "is-typing-on" : ""}`}
-                    role="button"
-                    tabIndex={0}
-                    onClick={(e) => toggleSaying(w, e)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") toggleSaying(w, e);
-                    }}
-                    title={isSaying ? "Đóng phần chấm phát âm" : "Nói và chấm phát âm ngay trên thẻ"}
-                    aria-label="Nói và chấm phát âm"
-                  >
-                    <Mic size={13} />
                   </span>
                 </div>
               </div>
@@ -1791,19 +1940,6 @@ function VirtualGrid({
                 >
                   <Keyboard size={13} />
                 </span>
-                <span
-                  className={`tile-peek-btn tile-voice-btn ${isSaying ? "is-typing-on" : ""}`}
-                  role="button"
-                  tabIndex={0}
-                  onClick={(e) => toggleSaying(w, e)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") toggleSaying(w, e);
-                  }}
-                  title={isSaying ? "Đóng phần chấm phát âm" : "Nói và chấm phát âm ngay trên thẻ"}
-                  aria-label="Nói và chấm phát âm"
-                >
-                  <Mic size={13} />
-                </span>
               </div>
               <div className="tile-meta-row">
                 <span
@@ -1813,15 +1949,6 @@ function VirtualGrid({
                 >
                   {showIpa ? (w.ipa || "") : "••••••"}
                 </span>
-                {w.pos && w.pos.length > 0 && (
-                  <span className="tile-pos-badges" title={`Từ loại: ${w.pos.join(", ")}`}>
-                    {w.pos.map((p) => (
-                      <span key={p} className="tile-pos-tag">
-                        {p}
-                      </span>
-                    ))}
-                  </span>
-                )}
               </div>
               <span
                 className={`tile-zh ${showWord ? (isPeeking ? "is-revealed" : "") : "is-masked"}`}
@@ -1841,7 +1968,7 @@ function VirtualGrid({
             tabIndex={0}
             data-sentences-ready={isSentence && !sentences ? "0" : "1"}
             aria-current={isSelected ? "true" : undefined}
-            className={`tile ${st} ${isMemDone ? "is-mem-done" : ""} ${isPeeking ? "is-peeking-card" : ""} ${isTyping ? "is-typing-card" : ""} ${isTyping && isSuccess ? "is-done-card" : ""} ${isSaying ? "is-typing-card" : ""} ${isSelected ? "is-selected" : ""}`}
+            className={`tile ${st} ${isMemDone ? "is-mem-done" : ""} ${isPeeking ? "is-peeking-card" : ""} ${isTyping ? "is-typing-card" : ""} ${isTyping && isSuccess ? "is-done-card" : ""} ${isSelected ? "is-selected" : ""}`}
             style={{
               transform: `translate(${c * (cell + gap)}px, ${r * rowH}px)`,
               width: cell,
@@ -1852,11 +1979,10 @@ function VirtualGrid({
                 typingInputRef.current?.focus();
                 return;
               }
-              if (isSaying) return;
               onSelectWord(w.id, e.currentTarget.querySelector<HTMLElement>(".illo"));
             }}
             onKeyDown={(e) => {
-              if (e.target !== e.currentTarget || isTyping || isSaying) return;
+              if (e.target !== e.currentTarget || isTyping) return;
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
                 onSelectWord(w.id, e.currentTarget.querySelector<HTMLElement>(".illo"));
@@ -1933,12 +2059,8 @@ function VirtualList({
   const timerIpaRef = useRef<Record<string, number>>({});
   const timerArtRef = useRef<Record<string, number>>({});
 
-  // Inline pronunciation check: one tap on the card, no panel in between.
-  const [sayingId, setSayingId] = useState<string | null>(null);
-
   const {
     typingId,
-    setTypingId,
     typedValue,
     isSuccess,
     answerShown,
@@ -1967,14 +2089,7 @@ function VirtualList({
     onDismissCard,
     onPassCard,
     onMissCard,
-    onStopSaying: () => setSayingId(null),
   });
-
-  const toggleSaying = (w: WordRef, e: React.SyntheticEvent) => {
-    e.stopPropagation();
-    setTypingId(null);
-    setSayingId((id) => (id === w.id ? null : w.id));
-  };
 
   /** Uncover one picture for a second, the same window the eye button uses for the word. */
   const peekArt = (w: WordRef, e: React.SyntheticEvent) => {
@@ -2049,7 +2164,6 @@ function VirtualList({
         const isPeekingIpa = !!peekingIpa[w.id];
         const isPeekingArt = !!peekingArt[w.id];
         const isTyping = typingId === w.id;
-        const isSaying = sayingId === w.id;
         const showWord = !hideWords || isPeeking;
         const showIpa = !hideWords || isPeeking || isPeekingIpa;
         const sentencePair = sentences?.[w.id];
@@ -2057,34 +2171,12 @@ function VirtualList({
         const sentenceZh = sentencePair?.[1] || "";
         const target = isSentence ? (sentenceEn || w.word) : w.word;
         const mem = atlasMemory[w.id];
-        const isMemDone = !!mem && mem.due > now && !isTyping && !isSaying;
+        const isMemDone = !!mem && mem.due > now && !isTyping;
         const rowAudio = getStudyAudio(atlas, studyMode, w, sentenceEn, accent);
         const isSelected = selectedId === w.id;
 
         let rowBody: React.ReactNode;
-        if (isSaying) {
-          rowBody = (
-            <div className="row-inline-say" onClick={(e) => e.stopPropagation()}>
-              <span className="tile-say-word" lang="en">
-                {w.word}
-              </span>
-              <PronounceCheck
-                compact
-                word={w.word}
-                ipa={w.ipa}
-                sentence={isSentence ? sentenceEn || null : null}
-                nativeSrc={
-                  studyMode === "daily"
-                    ? atlas.audio(w, "ex")
-                    : studyMode === "ielts"
-                      ? atlas.audio(w, "ex2")
-                      : atlas.audio(w, "uk")
-                }
-                onClose={() => setSayingId(null)}
-              />
-            </div>
-          );
-        } else if (isTyping) {
+        if (isTyping) {
           rowBody = (
             <div
               className="row-inline-typing"
@@ -2199,7 +2291,7 @@ function VirtualList({
               {isSuccess && (
                 <div className="row-typing-followup" onClick={(e) => e.stopPropagation()}>
                   <TypingFollowup
-                    wordId={w.id}
+                    wordRef={w}
                     studyMode={studyMode}
                     target={target}
                     mem={mem}
@@ -2246,15 +2338,6 @@ function VirtualList({
                 >
                   {showWord ? w.word : "••••••"}
                 </span>
-                {w.pos && w.pos.length > 0 && (
-                  <span className="row-pos-badges" title={`Từ loại: ${w.pos.join(", ")}`}>
-                    {w.pos.map((p) => (
-                      <span key={p} className="tile-pos-tag">
-                        {p}
-                      </span>
-                    ))}
-                  </span>
-                )}
               </span>
               <span
                 className={`row-ipa ipa ${showIpa ? (isPeeking || isPeekingIpa ? "is-revealed" : "") : "is-masked"}`}
@@ -2277,20 +2360,19 @@ function VirtualList({
             key={w.id}
             data-sentences-ready={isSentence && !sentences ? "0" : "1"}
             aria-current={isSelected ? "true" : undefined}
-            className={`row ${isMemDone ? "is-mem-done" : ""} ${isPeeking ? "is-peeking-row" : ""} ${isTyping ? "is-typing-row" : ""} ${isTyping && isSuccess ? "is-done-row" : ""} ${isSaying ? "is-saying-row" : ""} ${isSelected ? "is-selected" : ""}`}
+            className={`row ${isMemDone ? "is-mem-done" : ""} ${isPeeking ? "is-peeking-row" : ""} ${isTyping ? "is-typing-row" : ""} ${isTyping && isSuccess ? "is-done-row" : ""} ${isSelected ? "is-selected" : ""}`}
             style={{ transform: `translateY(${(a + i) * rowH}px)` }}
             onClick={() => {
               if (isTyping) {
                 typingInputRef.current?.focus();
                 return;
               }
-              if (isSaying) return;
               onSelectWord(w.id);
             }}
             role="button"
             tabIndex={0}
             onKeyDown={(e) => {
-              if (e.target !== e.currentTarget || isTyping || isSaying) return;
+              if (e.target !== e.currentTarget || isTyping) return;
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
                 onSelectWord(w.id);
@@ -2346,15 +2428,6 @@ function VirtualList({
                   aria-label={isSentence ? "Luyện gõ câu này" : "Luyện gõ từ này"}
                 >
                   <Keyboard size={15} />
-                </span>
-                <span
-                  className={`row-peek-btn row-voice-btn ${isSaying ? "is-typing-on" : ""}`}
-                  role="button"
-                  tabIndex={0}
-                  onClick={(e) => toggleSaying(w, e)}
-                  title={isSaying ? "Đóng phần chấm phát âm" : "Nói và chấm phát âm ngay trên dòng này"}
-                >
-                  <Mic size={15} />
                 </span>
                 <span
                   className={`row-dot ${card ? (card.st === 2 && card.s >= 21 ? "is-mastered" : "is-learning") : ""}`}

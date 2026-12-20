@@ -1,11 +1,11 @@
 {
-  "name": "Tự học Tiếng Anh · Word Atlas",
-  "short_name": "Tự học EN",
+  "name": "Tự học Ngoại ngữ",
+  "short_name": "Ngoại ngữ",
   "description": "Mỗi từ một ngữ cảnh, ghép câu bật phản xạ — 7.298 từ vựng, FSRS và 17 khung ngữ pháp luyện đặt câu.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#F4F0E7",
-  "theme_color": "#F4F0E7",
+  "background_color": "#EBE3D2",
+  "theme_color": "#EBE3D2",
   "icons": [
     {
       "src": "favicon.svg",
