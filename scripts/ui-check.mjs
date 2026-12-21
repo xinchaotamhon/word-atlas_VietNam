@@ -100,13 +100,16 @@ const overflow = (page) =>
   page.evaluate((sel) => {
     const card = document.querySelector(sel);
     if (!card) return null;
+    const isList = card.classList.contains("row");
     const bottom = card.getBoundingClientRect().bottom;
     let worst = -Infinity;
     let worstName = "";
-    for (const s of [".tile-typing-hint", ".tile-typing-done", ".tile-typing-prompt",
-      ".tile-typing-done-line", ".tile-typing-close", ".tile-typing-reveal",
-      ".row-typing-hint", ".row-typing-done", ".row-typing-prompt",
-      ".row-typing-done-line", ".row-typing-reveal"]) {
+    const selectors = isList
+      ? [".row-typing-hint", ".row-typing-done", ".row-typing-prompt", ".row-typing-done-line", ".row-typing-reveal"]
+      : [".tile-typing-hint", ".tile-typing-done", ".tile-typing-prompt",
+         ".tile-typing-done-line", ".tile-typing-close", ".tile-typing-reveal",
+         ".tile-revealed-info", ".tile-pos-quiz", ".tile-irreg-drill", ".tile-mem-mini", ".card-freq-rail"];
+    for (const s of selectors) {
       for (const el of document.querySelectorAll(s)) {
         const r = el.getBoundingClientRect();
         if (r.height <= 0) continue;
@@ -636,6 +639,85 @@ try {
     posOkText.includes("Từ loại") &&
     navErrors.length === 0,
     JSON.stringify({ outerPosCount, doneMeaningText, doneIpaText, posChoicesCount, hasIrregInputs, irregOkText, posOkText, errs: navErrors }),
+  );
+
+  // Verify multi-row virtual grid typing card never stretches to full .vgrid height
+  await navPage.goto(`${url}/#/atlas?q=gr`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 60_000 });
+  await navPage.locator(".tile").nth(1).locator('[aria-label^="Luyện gõ"]').click();
+  await navPage.waitForSelector(".tile.is-typing-card", { timeout: 15_000 });
+  await navPage.waitForTimeout(250);
+  const gridOpen = await navPage.evaluate(() => {
+    const vgrid = document.querySelector(".vgrid");
+    const typing = document.querySelector(".tile.is-typing-card");
+    const sibling = document.querySelector(".tile:not(.is-typing-card)");
+    if (!vgrid || !typing || !sibling) return null;
+    const t = typing.getBoundingClientRect();
+    const s = sibling.getBoundingClientRect();
+    const v = vgrid.getBoundingClientRect();
+    const rail = typing.querySelector(".card-freq-rail")?.getBoundingClientRect();
+    const cs = getComputedStyle(typing);
+    return {
+      typingH: Math.round(t.height),
+      siblingH: Math.round(s.height),
+      vgridH: Math.round(v.height),
+      pos: cs.position,
+      minH: cs.minHeight,
+      railDelta: rail ? Math.round(rail.bottom - t.bottom) : null,
+    };
+  });
+  check(
+    "Multi-row Atlas typing card stays content-sized instead of stretching to .vgrid height",
+    Boolean(
+      gridOpen &&
+      gridOpen.vgridH > gridOpen.siblingH * 2 &&
+      gridOpen.pos === "absolute" &&
+      gridOpen.minH !== "100%" &&
+      gridOpen.typingH <= Math.max(gridOpen.siblingH * 1.9, 560) &&
+      gridOpen.typingH < gridOpen.vgridH * 0.5 &&
+      gridOpen.railDelta !== null &&
+      gridOpen.railDelta <= 1,
+    ),
+    JSON.stringify(gridOpen),
+  );
+
+  // Verify unfiltered full Atlas (~7,000+ words) keeps scroll anchored and card bounded
+  await navPage.goto(`${url}/#/atlas`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 60_000 });
+  await navPage.evaluate(() => window.scrollTo(0, 0));
+  await navPage.waitForTimeout(150);
+  await navPage.locator(".tile").nth(1).locator('[aria-label^="Luyện gõ"]').click();
+  await navPage.waitForSelector(".tile.is-typing-card", { timeout: 15_000 });
+  await navPage.waitForTimeout(250);
+  const fullOpen = await navPage.evaluate(() => {
+    const vgrid = document.querySelector(".vgrid");
+    const typing = document.querySelector(".tile.is-typing-card");
+    const sibling = document.querySelector(".tile:not(.is-typing-card)");
+    if (!vgrid || !typing || !sibling) return null;
+    const t = typing.getBoundingClientRect();
+    const s = sibling.getBoundingClientRect();
+    const v = vgrid.getBoundingClientRect();
+    const cs = getComputedStyle(typing);
+    return {
+      typingH: Math.round(t.height),
+      siblingH: Math.round(s.height),
+      vgridH: Math.round(v.height),
+      scrollY: Math.round(window.scrollY),
+      pos: cs.position,
+      minH: cs.minHeight,
+    };
+  });
+  check(
+    "Unfiltered full Atlas typing card stays bounded and does not jump scrollY",
+    Boolean(
+      fullOpen &&
+      fullOpen.vgridH > 100_000 &&
+      fullOpen.pos === "absolute" &&
+      fullOpen.minH !== "100%" &&
+      fullOpen.typingH <= Math.max(fullOpen.siblingH * 1.9, 560) &&
+      fullOpen.scrollY < 800,
+    ),
+    JSON.stringify(fullOpen),
   );
 
   // Verify legacy #/arena hash falls back cleanly to Today instead of crashing

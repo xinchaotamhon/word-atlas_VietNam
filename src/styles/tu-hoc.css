@@ -1187,12 +1187,10 @@ body::before {
 /* ---------- Inline Atlas Typing Followup (Meaning, IPA, POS option, V2/V3) ---------- */
 
 .tile.is-typing-card {
-  position: relative;
   z-index: 25;
-  overflow: visible;
-  height: auto !important;
-  min-height: 100%;
+  overflow: hidden;
   background: var(--card);
+  box-shadow: var(--shadow-lg);
 }
 
 .tile-revealed-info {

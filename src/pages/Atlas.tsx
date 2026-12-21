@@ -1972,7 +1972,8 @@ function VirtualGrid({
             style={{
               transform: `translate(${c * (cell + gap)}px, ${r * rowH}px)`,
               width: cell,
-              height: rowH - gap,
+              height: isTyping ? "auto" : rowH - gap,
+              minHeight: isTyping ? rowH - gap : undefined,
             }}
             onClick={(e) => {
               if (isTyping) {
