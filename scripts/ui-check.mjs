@@ -186,6 +186,21 @@ async function typingChecks(page, pageErrors, { target, forbiddenHint, expectGra
   }
   const fitDone = await overflow(page);
   check(`${label}: finished state fits the card`, fitDone !== null && fitDone.overflow <= 1, JSON.stringify(fitDone));
+  if (!isList) {
+    const audioClip = await page.evaluate(() => {
+      const btn = document.querySelector(".tile-typing-audio-btn");
+      const hint = document.querySelector(".tile-typing-hint");
+      if (!btn || !hint) return null;
+      const br = btn.getBoundingClientRect();
+      const hr = hint.getBoundingClientRect();
+      return { btnW: Math.round(br.width), hintW: Math.round(hr.width), scrollW: btn.scrollWidth, clientW: btn.clientWidth };
+    });
+    check(
+      `${label}: audio button label is not clipped`,
+      Boolean(audioClip && audioClip.btnW <= audioClip.hintW + 1 && audioClip.scrollW <= audioClip.clientW + 1),
+      JSON.stringify(audioClip),
+    );
+  }
 
   // The explicit route still prints it.
   const reveal = page.locator(".tile-typing-reveal, .row-typing-reveal").first();
@@ -707,6 +722,13 @@ try {
       minH: cs.minHeight,
     };
   });
+  await navPage.mouse.move(640, 400);
+  await navPage.mouse.wheel(0, 900);
+  await navPage.waitForTimeout(250);
+  const wheelDown = await navPage.evaluate(() => Math.round(window.scrollY));
+  await navPage.mouse.wheel(0, -1500);
+  await navPage.waitForTimeout(250);
+  const wheelUp = await navPage.evaluate(() => Math.round(window.scrollY));
   check(
     "Unfiltered full Atlas typing card stays bounded and does not jump scrollY",
     Boolean(
@@ -715,9 +737,11 @@ try {
       fullOpen.pos === "absolute" &&
       fullOpen.minH !== "100%" &&
       fullOpen.typingH <= Math.max(fullOpen.siblingH * 1.9, 560) &&
-      fullOpen.scrollY < 800,
+      fullOpen.scrollY < 800 &&
+      wheelDown >= 400 &&
+      wheelUp <= 50,
     ),
-    JSON.stringify(fullOpen),
+    JSON.stringify({ ...fullOpen, wheelDown, wheelUp }),
   );
 
   // Verify legacy #/arena hash falls back cleanly to Today instead of crashing
