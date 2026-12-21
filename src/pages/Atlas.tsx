@@ -7,7 +7,7 @@ import type { Atlas, WordRef } from "../atlas/types";
 import { play } from "../lib/audio";
 import { buildGrammarQuiz, classifyDailyGrammar, GRAMMAR_CATEGORIES } from "../lib/grammar";
 import { morphFrom } from "../lib/motion";
-import { lookupIrregularVerb, matchesVerbForm } from "../lib/irregularVerbs";
+import { lookupIrregularVerb, matchesVerbForm, primaryVerbForm, verbFormCandidates } from "../lib/irregularVerbs";
 import { ALL_POS_HINT, POS_DESCRIPTIONS, POS_FILTERS, wordHasPos } from "../lib/pos";
 import { go, openWord, type Route } from "../lib/router";
 import { hashSeed, shuffle, splitHighlight } from "../lib/text";
@@ -1014,13 +1014,13 @@ function TypingFollowup({
   const stageIdx = clampStage(mem?.stage ?? 0);
   const [posSolved, setPosSolved] = useState(false);
   const [posWrong, setPosWrong] = useState<string[]>([]);
-  const [posSkipped, setPosSkipped] = useState(false);
   const [v2Val, setV2Val] = useState("");
   const [v3Val, setV3Val] = useState("");
   const [irregRevealed, setIrregRevealed] = useState(false);
   const v3InputRef = useRef<HTMLInputElement>(null);
 
   const hasPos = Boolean(wordRef.pos && wordRef.pos.length > 0);
+  const isWordMode = studyMode === "word";
   const v2Ok = Boolean(irreg && (irregRevealed || matchesVerbForm(v2Val, irreg.v2)));
   const v3Ok = Boolean(irreg && (irregRevealed || matchesVerbForm(v3Val, irreg.v3)));
   const irregDone = Boolean(irreg && v2Ok && v3Ok);
@@ -1074,7 +1074,7 @@ function TypingFollowup({
   );
 
   const meaningDisplay = wordRef.zh
-    ? (hasPos && !posSolved && !posSkipped ? stripLeadingPosPrefix(wordRef.zh) : wordRef.zh)
+    ? (hasPos && !posSolved ? stripLeadingPosPrefix(wordRef.zh) : wordRef.zh)
     : "";
 
   const detailsBlock = (
@@ -1084,7 +1084,7 @@ function TypingFollowup({
         {meaningDisplay && <span className="tile-done-zh">{meaningDisplay}</span>}
       </div>
 
-      {hasPos && !posSkipped && (
+      {hasPos && (
         <div className="tile-pos-quiz">
           {posSolved ? (
             <div className="tile-pos-ok" role="status">
@@ -1094,23 +1094,6 @@ function TypingFollowup({
             <>
               <div className="tile-mem-mini-row">
                 <span className="tile-pos-label">Từ loại (tùy chọn):</span>
-                <span
-                  role="button"
-                  tabIndex={0}
-                  className="tile-pos-skip"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPosSkipped(true);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.stopPropagation();
-                      setPosSkipped(true);
-                    }
-                  }}
-                >
-                  Bỏ qua
-                </span>
               </div>
               <div className="tile-pos-choices" role="group" aria-label="Chọn từ loại">
                 {POS_FILTERS.map(([code]) => {
@@ -1143,7 +1126,14 @@ function TypingFollowup({
         </div>
       )}
 
-      {irreg && (
+      {irreg && isWordMode && (
+        <div className="tile-irreg-summary" role="status">
+          <span className="tile-irreg-ok">✓ V1–V2–V3 ({irreg.pattern}):</span>{" "}
+          <b>{irreg.v1}</b> · <b>{irreg.v2}</b> · <b>{irreg.v3}</b>
+        </div>
+      )}
+
+      {irreg && !isWordMode && (
         <div className="tile-irreg-drill" onClick={(e) => e.stopPropagation()}>
           <div className="tile-mem-mini-row">
             <span className={`tile-irreg-label ${irregDone ? "tile-irreg-ok" : ""}`}>
@@ -1351,6 +1341,7 @@ function useInlineTyping({
   const [grammarWrong, setGrammarWrong] = useState<string[]>([]);
   const [grammarSkipped, setGrammarSkipped] = useState<boolean>(false);
   const [awaitingGrammarReview, setAwaitingGrammarReview] = useState<boolean>(false);
+  const [irregStage, setIrregStage] = useState<0 | 1 | 2>(0);
   const typingInputRef = useRef<HTMLInputElement>(null);
   const typingPromptRef = useRef<HTMLDivElement>(null);
 
@@ -1363,6 +1354,7 @@ function useInlineTyping({
     setGrammarWrong([]);
     setGrammarSkipped(false);
     setAwaitingGrammarReview(false);
+    setIrregStage(0);
   };
 
   const closeTyping = (id: string) => {
@@ -1391,6 +1383,16 @@ function useInlineTyping({
     }
   };
 
+  const getIrregStepMeta = (w: WordRef, stage: 0 | 1 | 2) => {
+    if (studyMode !== "word") return null;
+    const irreg = lookupIrregularVerb(w.word);
+    if (!irreg) return null;
+    const expected = stage === 0 ? w.word : stage === 1 ? irreg.v2 : irreg.v3;
+    const displayTarget = primaryVerbForm(expected);
+    const candidates = verbFormCandidates(expected);
+    return { irreg, stage, expected, displayTarget, candidates };
+  };
+
   const evaluateAttempt = (
     next: string,
     target: string,
@@ -1398,15 +1400,34 @@ function useInlineTyping({
     forceCheck = false,
   ) => {
     if (isSuccess) return;
-    const d = forceCheck ? { total: 0, correct: 0 } : typingDelta(typedValue, next, target);
+    const stepMeta = getIrregStepMeta(w, irregStage);
+    const activeTarget = stepMeta ? stepMeta.displayTarget : target;
+    const d = forceCheck ? { total: 0, correct: 0 } : typingDelta(typedValue, next, activeTarget);
     const normNext = clean(next);
-    const normTarget = clean(target);
+    const normTarget = clean(activeTarget);
 
-    if (normNext.length >= normTarget.length && same(next.trimEnd(), target)) {
+    const matched = stepMeta
+      ? matchesVerbForm(next, stepMeta.expected) || (normNext.length >= normTarget.length && same(next.trimEnd(), activeTarget))
+      : normNext.length >= normTarget.length && same(next.trimEnd(), target);
+
+    if (matched) {
+      if (stepMeta && stepMeta.stage < 2) {
+        const nextStage = (stepMeta.stage + 1) as 1 | 2;
+        void cue("correct");
+        setTypedValue("");
+        if (typingInputRef.current) typingInputRef.current.value = "";
+        setTypingError(null);
+        setAnswerShown(false);
+        setIrregStage(nextStage);
+        requestAnimationFrame(() => followCaret(typingPromptRef.current));
+        setTimeout(() => typingInputRef.current?.focus(), 10);
+        return;
+      }
       if (d.total > 0) void cue("key");
       setTypedValue(next);
       setIsSuccess(true);
       setTypingError(null);
+      setAnswerShown(false);
       void cue("correct");
       const audio = getStudyAudio(atlas, studyMode, w, sentences?.[w.id]?.[0] || "", accent);
       void play(audio.url, audio.text, audio.accent);
@@ -1419,7 +1440,16 @@ function useInlineTyping({
     }
 
     // Immediate reset on ANY mistyped character (or failed Enter check) so learner re-types from char 0.
-    const mismatch = !forceCheck && d.total > 0 ? firstMismatchChar(next, target) : null;
+    let mismatch: string | null = null;
+    if (!forceCheck && d.total > 0) {
+      if (stepMeta) {
+        const lowered = next.trim().toLowerCase().replace(/\s+/g, " ");
+        const validPrefix = stepMeta.candidates.some((c) => c.startsWith(lowered));
+        if (!validPrefix) mismatch = Array.from(next).at(-1) ?? null;
+      } else {
+        mismatch = firstMismatchChar(next, target);
+      }
+    }
     if (mismatch || (forceCheck && next.trim().length > 0)) {
       const res = onMissCard(w.id);
       void cue("wrong");
@@ -1476,6 +1506,7 @@ function useInlineTyping({
     grammarSkipped,
     setGrammarSkipped,
     awaitingGrammarReview,
+    irregStage,
     typingInputRef,
     typingPromptRef,
     toggleTyping,
@@ -1556,6 +1587,7 @@ function VirtualGrid({
     grammarSkipped,
     setGrammarSkipped,
     awaitingGrammarReview,
+    irregStage,
     typingInputRef,
     typingPromptRef,
     toggleTyping,
@@ -1663,6 +1695,11 @@ function VirtualGrid({
         const sentenceEn = sentencePair?.[0] || "";
         const sentenceZh = sentencePair?.[1] || "";
         const target = isSentence ? (sentenceEn || w.word) : w.word;
+        const wIrreg = !isSentence ? lookupIrregularVerb(w.word) : null;
+        const stepExpected = wIrreg
+          ? (irregStage === 0 ? w.word : irregStage === 1 ? wIrreg.v2 : wIrreg.v3)
+          : target;
+        const promptTarget = wIrreg ? primaryVerbForm(stepExpected) : target;
         const mem = atlasMemory[w.id];
         const isMemDone = !!mem && mem.due > now && !isTyping;
         const tileAudio = getStudyAudio(atlas, studyMode, w, sentenceEn, accent);
@@ -1747,6 +1784,19 @@ function VirtualGrid({
                   <X size={12} />
                 </span>
               </div>
+              {!isSuccess && wIrreg && (
+                <div className="tile-irreg-steps" aria-label="Tiến độ gõ động từ bất quy tắc V1 V2 V3">
+                  <span className={`tile-irreg-step ${irregStage === 0 ? "is-active" : "is-done"}`}>
+                    {irregStage > 0 ? `V1 ✓ ${wIrreg.v1}` : "V1 · 1/3"}
+                  </span>
+                  <span className={`tile-irreg-step ${irregStage === 1 ? "is-active" : irregStage > 1 ? "is-done" : ""}`}>
+                    {irregStage > 1 ? `V2 ✓ ${wIrreg.v2}` : "V2 · 2/3"}
+                  </span>
+                  <span className={`tile-irreg-step ${irregStage === 2 ? "is-active" : ""}`}>
+                    V3 · 3/3
+                  </span>
+                </div>
+              )}
               {!isSuccess && typingError && (
                 <div className="tile-typing-error" role="status">
                   {typingError}
@@ -1754,7 +1804,7 @@ function VirtualGrid({
               )}
               {isSuccess && !answerShown ? (
                 <div className="tile-typing-done-line">
-                  <span>Đúng {Array.from(clean(target)).length} ký tự.</span>
+                  <span>{wIrreg ? "Đủ 3 dạng V1–V2–V3." : `Đúng ${Array.from(clean(target)).length} ký tự.`}</span>
                   <span
                     className="tile-typing-reveal"
                     role="button"
@@ -1781,7 +1831,7 @@ function VirtualGrid({
                   className={`tile-typing-prompt ${answerShown ? "is-answer" : ""}`}
                   lang="en"
                 >
-                  {promptCells(target, typedValue, answerShown).map((cell, k) => (
+                  {promptCells(isSuccess ? target : promptTarget, typedValue, answerShown).map((cell, k) => (
                     <span key={k} className={cell.cls}>
                       {cell.ch}
                     </span>
@@ -2090,6 +2140,7 @@ function VirtualList({
     grammarSkipped,
     setGrammarSkipped,
     awaitingGrammarReview,
+    irregStage,
     typingInputRef,
     typingPromptRef,
     toggleTyping,
@@ -2189,6 +2240,11 @@ function VirtualList({
         const sentenceEn = sentencePair?.[0] || "";
         const sentenceZh = sentencePair?.[1] || "";
         const target = isSentence ? (sentenceEn || w.word) : w.word;
+        const wIrreg = !isSentence ? lookupIrregularVerb(w.word) : null;
+        const stepExpected = wIrreg
+          ? (irregStage === 0 ? w.word : irregStage === 1 ? wIrreg.v2 : wIrreg.v3)
+          : target;
+        const promptTarget = wIrreg ? primaryVerbForm(stepExpected) : target;
         const mem = atlasMemory[w.id];
         const isMemDone = !!mem && mem.due > now && !isTyping;
         const rowAudio = getStudyAudio(atlas, studyMode, w, sentenceEn, accent);
@@ -2230,6 +2286,11 @@ function VirtualList({
                     ✓ Chính xác!
                   </span>
                 )}
+                {!isSuccess && wIrreg && (
+                  <span className="tile-irreg-step is-active">
+                    {irregStage === 0 ? "V1 · 1/3" : irregStage === 1 ? "V2 · 2/3" : "V3 · 3/3"}
+                  </span>
+                )}
                 {!isSuccess && typingError && (
                   <span className="row-typing-error" role="status">
                     {typingError}
@@ -2253,7 +2314,7 @@ function VirtualList({
               </div>
               {isSuccess && !answerShown ? (
                 <div className="row-typing-done-line">
-                  <span>Đúng {Array.from(clean(target)).length} ký tự.</span>
+                  <span>{wIrreg ? "Đủ 3 dạng V1–V2–V3." : `Đúng ${Array.from(clean(target)).length} ký tự.`}</span>
                   <span
                     className="row-typing-reveal"
                     role="button"
@@ -2274,7 +2335,7 @@ function VirtualList({
                   className={`row-typing-prompt ${answerShown ? "is-answer" : ""}`}
                   lang="en"
                 >
-                  {promptCells(target, typedValue, answerShown).map((cell, k) => (
+                  {promptCells(isSuccess ? target : promptTarget, typedValue, answerShown).map((cell, k) => (
                     <span key={k} className={cell.cls}>
                       {cell.ch}
                     </span>

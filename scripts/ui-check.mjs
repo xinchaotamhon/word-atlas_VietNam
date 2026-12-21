@@ -621,39 +621,56 @@ try {
     `rows=${totalIrregRows}, swamHits=${filteredSwamCount}, masked=${maskedCount}->${maskedAfterReveal}, sheet=${sheetWordText}`,
   );
 
-  // Verify outer POS badges are hidden, post-typing card reveals meaning + IPA + POS option, and irregular verbs prompt V2/V3
+  // Verify outer POS badges are hidden, irregular verbs require sequential V1 -> V2 -> V3 before passing,
+  // IPA is clearly legible, and optional POS quiz omits the redundant "Bỏ qua" button.
   await navPage.goto(`${url}/#/atlas?q=swim`, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 60_000 });
   const outerPosCount = await navPage.locator(".tile-pos-badges, .row-pos-badges").count();
   await navPage.locator('[aria-label^="Luyện gõ"]').first().click();
   await navPage.waitForSelector("input.tile-typing-input", { timeout: 15_000 });
   await navPage.locator("input.tile-typing-input").first().fill("swim");
+  await navPage.waitForTimeout(200);
+  const afterV1Done = await navPage.locator(".tile-typing-done").count();
+  const activeAfterV1 = ((await navPage.locator(".tile-irreg-step.is-active").first().textContent()) || "").trim();
+  await navPage.locator("input.tile-typing-input").first().fill("swam");
+  await navPage.waitForTimeout(200);
+  const afterV2Done = await navPage.locator(".tile-typing-done").count();
+  const activeAfterV2 = ((await navPage.locator(".tile-irreg-step.is-active").first().textContent()) || "").trim();
+  await navPage.locator("input.tile-typing-input").first().fill("swum");
   await navPage.waitForTimeout(350);
   const doneMeaningText = ((await navPage.locator(".tile-done-zh").first().textContent()) || "").trim();
-  const doneIpaText = ((await navPage.locator(".tile-done-ipa").first().textContent()) || "").trim();
+  const doneIpaInfo = await navPage.evaluate(() => {
+    const el = document.querySelector(".tile-done-ipa");
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    return { text: (el.textContent || "").trim(), fontSize: parseFloat(cs.fontSize) };
+  });
   const posChoicesCount = await navPage.locator(".tile-pos-choice").count();
-  const v2Input = navPage.locator('input[aria-label="Gõ dạng V2 (quá khứ)"]');
-  const v3Input = navPage.locator('input[aria-label="Gõ dạng V3 (phân từ 2)"]');
-  const hasIrregInputs = (await v2Input.count()) === 1 && (await v3Input.count()) === 1;
-  await v2Input.fill("swam");
-  await v3Input.fill("swum");
-  await navPage.waitForTimeout(200);
-  const irregOkText = ((await navPage.locator(".tile-irreg-ok").first().textContent()) || "").trim();
+  const posSkipCount = await navPage.locator(".tile-pos-skip").count();
+  const dupIrregInputs = await navPage.locator(".tile-irreg-input").count();
+  const irregSummaryText = ((await navPage.locator(".tile-irreg-summary").first().textContent()) || "").trim();
   await navPage.locator(".tile-pos-choice", { hasText: "Động từ" }).click();
   await navPage.waitForTimeout(150);
   const posOkText = ((await navPage.locator(".tile-pos-ok").first().textContent()) || "").trim();
   check(
-    "Atlas hides outer POS tags, reveals meaning+IPA+POS option & validates inline V2/V3 on irregular verb",
+    "Atlas irregular verbs require sequential V1->V2->V3, show prominent IPA & omit redundant POS skip button",
     outerPosCount === 0 &&
+    afterV1Done === 0 &&
+    activeAfterV1.startsWith("V2") &&
+    afterV2Done === 0 &&
+    activeAfterV2.startsWith("V3") &&
     doneMeaningText.length > 0 &&
     !/^(v|n|adj|adv)\.\s/i.test(doneMeaningText) &&
-    doneIpaText.length > 0 &&
+    Boolean(doneIpaInfo && doneIpaInfo.text.length > 0 && doneIpaInfo.fontSize >= 13) &&
     posChoicesCount === 8 &&
-    hasIrregInputs &&
-    irregOkText.includes("xong") &&
+    posSkipCount === 0 &&
+    dupIrregInputs === 0 &&
+    irregSummaryText.includes("swim") &&
+    irregSummaryText.includes("swam") &&
+    irregSummaryText.includes("swum") &&
     posOkText.includes("Từ loại") &&
     navErrors.length === 0,
-    JSON.stringify({ outerPosCount, doneMeaningText, doneIpaText, posChoicesCount, hasIrregInputs, irregOkText, posOkText, errs: navErrors }),
+    JSON.stringify({ outerPosCount, afterV1Done, activeAfterV1, afterV2Done, activeAfterV2, doneIpaInfo, posChoicesCount, posSkipCount, dupIrregInputs, irregSummaryText, posOkText, errs: navErrors }),
   );
 
   // Verify multi-row virtual grid typing card never stretches to full .vgrid height

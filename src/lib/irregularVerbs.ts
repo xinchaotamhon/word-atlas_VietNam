@@ -203,17 +203,21 @@ export function lookupIrregularVerb(word: string): IrregularVerb | undefined {
   return IRREGULAR_BY_V1.get(word.trim().toLowerCase());
 }
 
+/** Extract normalized accepted variants for an irregular verb form (e.g. `"was / were"` -> `["was", "were"]`). */
+export function verbFormCandidates(expected: string): string[] {
+  return expected
+    .split("/")
+    .map((part) => part.trim().toLowerCase().replace(/\s+/g, " "))
+    .filter(Boolean);
+}
+
 /** Check whether a learner's typed input matches an irregular verb column (accepting slash variants like `was / were`). */
 export function matchesVerbForm(input: string, expected: string): boolean {
   const norm = input.trim().toLowerCase().replace(/\s+/g, " ");
   if (!norm) return false;
   const full = expected.trim().toLowerCase().replace(/\s+/g, " ");
   if (norm === full) return true;
-  const variants = expected
-    .split("/")
-    .map((part) => part.trim().toLowerCase().replace(/\s+/g, " "))
-    .filter(Boolean);
-  return variants.includes(norm);
+  return verbFormCandidates(expected).includes(norm);
 }
 
 /** Normalize Latin + Vietnamese text for diacritics-insensitive substring search. */
