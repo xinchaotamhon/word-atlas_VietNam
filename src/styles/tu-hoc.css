@@ -2031,6 +2031,125 @@ body::before {
   border-top: 1px dashed var(--line-strong);
 }
 
+/* ---------- Atlas guided spotlight tour (.tour-*) ---------- */
+
+.atlas-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.atlas-head-actions .search {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+@media (min-width: 640px) {
+  .atlas-head-actions {
+    flex-wrap: nowrap;
+  }
+
+  .atlas-head-actions .search {
+    min-width: 220px;
+  }
+}
+
+.atlas-tour-btn {
+  flex: none;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+.tour-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+}
+
+.tour-backdrop {
+  position: fixed;
+  inset: 0;
+  background: transparent;
+}
+
+.tour-spotlight {
+  position: fixed;
+  border-radius: 12px;
+  border: 2px solid var(--terra);
+  box-shadow: 0 0 0 9999px rgba(14, 17, 21, 0.56);
+  pointer-events: none;
+}
+
+.tour-card {
+  position: fixed;
+  z-index: 122;
+  box-sizing: border-box;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow-lg);
+  display: grid;
+  gap: 10px;
+}
+
+.tour-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tour-step-count {
+  font: 600 12.5px/1.2 var(--mono);
+  color: var(--terra-ink);
+}
+
+.tour-close {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+}
+
+.tour-title {
+  margin: 0;
+  font: 700 18px/1.25 var(--serif);
+  color: var(--ink);
+}
+
+.tour-body {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.tour-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tour-actions .btn {
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 13.5px;
+}
+
 /* ---------- reduce motion ---------- */
 
 @media (prefers-reduced-motion: reduce) {

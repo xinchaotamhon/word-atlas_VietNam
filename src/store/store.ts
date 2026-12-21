@@ -394,14 +394,21 @@ export function toggleBookmark(id: string) {
   }));
 }
 
-/** Advance a card's Atlas spaced-memory schedule (6h -> 1 -> 2 -> 4 -> 7 -> 15 -> 30d). */
+/** Advance a card's Atlas spaced-memory schedule and record the completed recall into today's DayStat/streak. */
 export function passAtlasCard(id: string, customPace?: number): CardMemory {
   const now = Date.now();
-  const next = passCardMemory(state.progress.atlasMemory[id], now, customPace);
-  store.progress((p) => ({
-    ...p,
-    atlasMemory: { ...p.atlasMemory, [id]: next },
-  }));
+  const prev = state.progress.atlasMemory[id];
+  const isNewAtlas = !prev || prev.reps === 0;
+  const next = passCardMemory(prev, now, customPace);
+  store.progress((p) =>
+    bumpDay(
+      {
+        ...p,
+        atlasMemory: { ...p.atlasMemory, [id]: next },
+      },
+      { n: isNewAtlas ? 1 : 0, r: 1, c: 1 },
+    ),
+  );
   return next;
 }
 

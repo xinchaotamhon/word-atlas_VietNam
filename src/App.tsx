@@ -1,4 +1,4 @@
-import { BookOpen, ChevronLeft, ChevronRight, Compass, GraduationCap, Moon, RefreshCw, Search, Sun, User } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Compass, Moon, RefreshCw, Search, Sun, User } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AtlasContext, useAtlas, useEntry } from "./atlas/context";
 import { loadOpenAtlas, loadPrivateAtlas } from "./atlas/data";
@@ -7,7 +7,6 @@ import { REPO_URL } from "./config";
 import { closeWord, currentLocation, go, useLocation, type Route } from "./lib/router";
 import { applyAppUpdate, checkForAppUpdate, type AppVersionInfo } from "./lib/updater";
 import { AtlasPage } from "./pages/Atlas";
-import { About } from "./pages/About";
 import { Learn } from "./pages/Learn";
 import { Me } from "./pages/Me";
 import { Onboarding } from "./pages/Onboarding";
@@ -194,10 +193,6 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
               <User size={18} />
               <span className="utility-text">Hồ sơ</span>
             </a>
-            <a className={`utility-link ${route.page === "about" ? "is-on" : ""}`} href="#/about" aria-label="Phương pháp Tự học (K1)" title="Phương pháp (K1)" aria-current={route.page === "about" ? "page" : undefined}>
-              <GraduationCap size={18} />
-              <span className="utility-text">Phương pháp</span>
-            </a>
           </div>
         </header>
       )}
@@ -222,7 +217,6 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
         {route.page === "learn" && <Learn />}
         {route.page === "practice" && <Practice initialFrame={route.frame ?? null} />}
         {route.page === "me" && <Me privateAvailable={privateAvailable} syncCode={route.syncCode} />}
-        {route.page === "about" && <About />}
       </main>
 
       {!focus && (
@@ -230,7 +224,6 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
           <Logo compact />
           <div className="footer-links">
             <span>Chạy cục bộ offline · Mã nguồn mở MIT &amp; CC BY 4.0</span>
-            <a href="#/about">Phương pháp (K1)</a>
             <a href="#/me">Hồ sơ &amp; Cài đặt</a>
             <a href={REPO_URL} target="_blank" rel="noreferrer">
               GitHub
@@ -255,7 +248,7 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
 
       {word && <WordSheet id={word} />}
       {palette && <Palette onClose={() => setPalette(false)} />}
-      {!onboarded && syncStatus.initialSyncDone && route.page !== "about" && route.page !== "me" && <Onboarding />}
+      {!onboarded && syncStatus.initialSyncDone && route.page !== "me" && <Onboarding />}
       <Toasts />
       <AmbienceController />
     </div>

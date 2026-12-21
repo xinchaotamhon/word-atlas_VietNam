@@ -138,6 +138,15 @@ test("buildDailyProgressSummary and streakOf summarize daily new, reviews, due, 
   };
 
   assert.equal(streakOf(p.days, now), 2);
+  const atlasOnly: Progress = {
+    ...emptyProgress("word-atlas-open"),
+    atlasMemory: {
+      a1: { stage: 0, due: now + 1000, pace: 1, misses: 0, reps: 1, last: now - 1000 },
+      a2: { stage: 1, due: now + 1000, pace: 1, misses: 0, reps: 2, last: now - 86_400_000 },
+    },
+  };
+  assert.equal(streakOf(atlasOnly.days, now), 0);
+  assert.equal(streakOf(atlasOnly.days, now, atlasOnly.atlasMemory), 2);
   const summary = buildDailyProgressSummary(atlas, p, defaultSettings, now);
   assert.equal(summary.date, today);
   assert.equal(summary.newCount, 10);

@@ -41,7 +41,7 @@ export function Today() {
 
   const todayKey = dayKey(todayDate);
   const today = progress.days[todayKey];
-  const streak = streakOf(progress.days, todayDate.getTime());
+  const streak = streakOf(progress.days, todayDate.getTime(), progress.atlasMemory);
   const active = progress.session && !progress.session.finished ? progress.session : null;
   const total = plan.due.length + plan.fresh.length;
 

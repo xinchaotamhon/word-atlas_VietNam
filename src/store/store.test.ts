@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CardState } from "./srs";
-import { dayKey, defaultSettings, exportBackup, mergeBackup, recordStudySeconds, resetProgress, sanitizeProgress, sanitizeSettings, store } from "./store";
+import { dayKey, defaultSettings, exportBackup, mergeBackup, missAtlasCard, passAtlasCard, recordStudySeconds, resetProgress, sanitizeProgress, sanitizeSettings, setAtlasCardStage, store } from "./store";
 
 const card: CardState = { due: 1, s: 2, d: 5, el: 0, sd: 1, ls: 0, reps: 1, lapses: 0, st: 2, seen: 1 };
 
@@ -77,6 +77,21 @@ test("defaults theme to light and sanitizes goalMode and dailyMinutes cleanly", 
   const bounds = sanitizeSettings({ dailyMinutes: 10 });
   assert.equal(bounds.dailyMinutes, 10);
   assert.equal(sanitizeSettings({ dailyMinutes: 240 }).dailyMinutes, 240);
+});
+
+test("passAtlasCard syncs today DayStat while missAtlasCard and slider stage do not inflate counts", () => {
+  resetProgress();
+  const key = dayKey();
+  missAtlasCard("w-atlas-1");
+  setAtlasCardStage("w-atlas-2", 5);
+  assert.equal(store.get().progress.days[key], undefined);
+
+  passAtlasCard("w-atlas-1");
+  assert.deepEqual(store.get().progress.days[key], { n: 1, r: 1, c: 1, t: 0 });
+
+  passAtlasCard("w-atlas-1");
+  assert.deepEqual(store.get().progress.days[key], { n: 1, r: 2, c: 2, t: 0 });
+  resetProgress();
 });
 
 test("recordStudySeconds clamps to 0..90 per call and accumulates on today's DayStat", () => {

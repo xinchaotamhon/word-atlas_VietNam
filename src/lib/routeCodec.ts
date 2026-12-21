@@ -14,8 +14,7 @@ export type Route =
     }
   | { page: "learn" }
   | { page: "practice"; frame?: GrammarCategoryId }
-  | { page: "me"; syncCode?: string }
-  | { page: "about" };
+  | { page: "me"; syncCode?: string };
 
 export interface Location {
   route: Route;
@@ -51,8 +50,6 @@ export function parseHashLocation(hash: string): Location {
   } else if (seg[0] === "me") {
     const rawSync = (params.get("sync") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
     route = rawSync.length >= 4 ? { page: "me", syncCode: rawSync } : { page: "me" };
-  } else if (seg[0] === "about") {
-    route = { page: "about" };
   } else if (seg[0] === "w" && seg[1]) {
     return { route: { page: "atlas" }, word: decodeURIComponent(seg[1]) };
   }

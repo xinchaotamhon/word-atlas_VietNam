@@ -254,7 +254,7 @@ export function Me({ privateAvailable, syncCode }: MeProps) {
         <div>
           <dt>Chuỗi liên tục</dt>
           <dd>
-            {streakOf(progress.days, nowMs)}
+            {streakOf(progress.days, nowMs, progress.atlasMemory)}
             <small>ngày</small>
           </dd>
         </div>

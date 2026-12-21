@@ -1,4 +1,4 @@
-import { ArrowRightLeft, BookMarked, BookOpen, Coffee, Eye, EyeOff, GraduationCap, Grid3x3, Image as ImageIcon, ImageOff, Keyboard, List, Maximize2, Search, Shuffle, Volume2, X } from "lucide-react";
+import { ArrowRightLeft, BookMarked, BookOpen, Coffee, Eye, EyeOff, GraduationCap, Grid3x3, HelpCircle, Image as ImageIcon, ImageOff, Keyboard, List, Maximize2, Search, Shuffle, Volume2, X } from "lucide-react";
 import { clean, firstMismatchChar, promptCells, same, typingDelta } from "../lib/typing";
 import { cue } from "../lib/sound";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -8,7 +8,7 @@ import { play } from "../lib/audio";
 import { buildGrammarQuiz, classifyDailyGrammar, GRAMMAR_CATEGORIES } from "../lib/grammar";
 import { morphFrom } from "../lib/motion";
 import { lookupIrregularVerb, matchesVerbForm } from "../lib/irregularVerbs";
-import { POS_FILTERS, wordHasPos } from "../lib/pos";
+import { ALL_POS_HINT, POS_DESCRIPTIONS, POS_FILTERS, wordHasPos } from "../lib/pos";
 import { go, openWord, type Route } from "../lib/router";
 import { hashSeed, shuffle, splitHighlight } from "../lib/text";
 import { useMountEffect } from "../lib/useMountEffect";
@@ -25,6 +25,7 @@ import {
 import { isMastered } from "../store/srs";
 import { missAtlasCard, passAtlasCard, setAtlasCardStage, store, useStore } from "../store/store";
 import { EntryView } from "../ui/EntryView";
+import { AtlasTour } from "../ui/AtlasTour";
 import { GrammarReference } from "../ui/GrammarReference";
 import { Illustration } from "../ui/Illustration";
 import { IrregularVerbsView } from "../ui/IrregularVerbs";
@@ -234,6 +235,7 @@ export function AtlasPage({
   const level = route.level;
   const pos = route.pos;
   const grammar = route.grammar;
+  const [tourOpen, setTourOpen] = useState(false);
   const atlasSection = resolveAtlasSection(route.view);
   const studyMode: StudyMode =
     route.mode === "ielts" && !grammar
@@ -480,31 +482,43 @@ export function AtlasPage({
           <h1 className="display">{headCopy.title}</h1>
           <p className="lede">{headCopy.lede}</p>
         </div>
-        {atlasSection === "vocab" && (
-          <label className="search">
-            <Search size={19} />
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Tìm kiếm từ tiếng Anh..."
-              spellCheck={false}
-              autoComplete="off"
-            />
-            {q && (
-              <button
-                className="icon-btn"
-                onClick={() => setQ("")}
-                aria-label="Xóa tìm kiếm"
-              >
-                <X size={16} />
-              </button>
-            )}
-          </label>
-        )}
+        <div className="atlas-head-actions">
+          {atlasSection === "vocab" && (
+            <label className="search" data-tour="atlas-search">
+              <Search size={19} />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Tìm kiếm từ tiếng Anh..."
+                spellCheck={false}
+                autoComplete="off"
+              />
+              {q && (
+                <button
+                  className="icon-btn"
+                  onClick={() => setQ("")}
+                  aria-label="Xóa tìm kiếm"
+                >
+                  <X size={16} />
+                </button>
+              )}
+            </label>
+          )}
+          <button
+            type="button"
+            className="btn btn-ghost atlas-tour-btn"
+            onClick={() => setTourOpen(true)}
+            aria-label="Hướng dẫn dùng Từ điển"
+            title="Hướng dẫn từng mục trong Từ điển"
+          >
+            <HelpCircle size={17} />
+            <span>Hướng dẫn</span>
+          </button>
+        </div>
       </header>
 
 
-      <div className="study-mode-tabs" role="tablist" aria-label="Chế độ học trong Từ điển">
+      <div className="study-mode-tabs" role="tablist" aria-label="Chế độ học trong Từ điển" data-tour="atlas-modes">
         <button
           type="button"
           className={`study-mode-tab ${activeVocabTab === "word" ? "is-active" : ""}`}
@@ -558,7 +572,7 @@ export function AtlasPage({
       </div>
 
       {atlasSection === "vocab" && (
-        <div className="filters">
+        <div className="filters" data-tour="atlas-filters">
         <div className="chips chips-scroll" role="group" aria-label="Độ khó">
           <button
             className={`chip-btn ${selectedLevels.length === 0 || selectedLevels.length === atlas.cefr.length ? "is-on" : ""}`}
@@ -600,6 +614,7 @@ export function AtlasPage({
           <button
             className={`chip-btn ${!pos ? "is-on" : ""}`}
             onClick={() => setFilter({ pos: undefined })}
+            title={ALL_POS_HINT}
           >
             Tất cả từ loại
           </button>
@@ -608,6 +623,7 @@ export function AtlasPage({
               key={code}
               className={`chip-btn ${pos === code ? "is-on" : ""}`}
               onClick={() => setFilter({ pos: pos === code ? undefined : code })}
+              title={POS_DESCRIPTIONS[code]}
             >
               {label}
             </button>
@@ -636,7 +652,7 @@ export function AtlasPage({
             </button>
           ))}
         </div>
-        <div className="filters-row">
+        <div className="filters-row" data-tour="atlas-toolbar">
           <div className="segmented" role="group" aria-label="Trạng thái học">
             {STATUS.map(([k, label]) => (
               <button
@@ -752,7 +768,7 @@ export function AtlasPage({
       )}
 
       <div className="wb-shell">
-        <div className="wb-main">{contentBody}</div>
+        <div className="wb-main" data-tour="atlas-grid">{contentBody}</div>
         {atlasSection === "vocab" && selectedId && (
           <aside className="wb-pane" aria-label="Xem nhanh chi tiết từ">
             <DockedWordPane
@@ -763,6 +779,7 @@ export function AtlasPage({
           </aside>
         )}
       </div>
+      {tourOpen && <AtlasTour onClose={() => setTourOpen(false)} />}
     </div>
   );
 }
@@ -1104,6 +1121,7 @@ function TypingFollowup({
                       role="button"
                       tabIndex={isWrong ? -1 : 0}
                       className={`tile-pos-choice ${isWrong ? "is-wrong" : ""}`}
+                      title={POS_DESCRIPTIONS[code]}
                       onClick={(e) => {
                         e.stopPropagation();
                         handlePosPick(code);

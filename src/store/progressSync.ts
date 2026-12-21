@@ -68,11 +68,29 @@ function isStudyDayActive(stat: { r?: number; t?: number } | undefined): boolean
   return (stat.r ?? 0) > 0 || (stat.t ?? 0) > 0;
 }
 
-export function streakOf(days: Record<string, { r: number; t?: number }>, nowMs?: number): number {
+/** Collect calendar day keys where the learner genuinely passed at least one Atlas card. */
+export function atlasActiveDayKeys(atlasMemory?: Record<string, CardMemory>): Set<string> {
+  const out = new Set<string>();
+  if (!atlasMemory) return out;
+  for (const mem of Object.values(atlasMemory)) {
+    if (mem.reps > 0 && mem.last > 0) {
+      out.add(dayKey(new Date(mem.last)));
+    }
+  }
+  return out;
+}
+
+export function streakOf(
+  days: Record<string, { r: number; t?: number }>,
+  nowMs?: number,
+  atlasMemory?: Record<string, CardMemory>,
+): number {
   let n = 0;
+  const atlasDays = atlasActiveDayKeys(atlasMemory);
+  const isActive = (k: string) => isStudyDayActive(days[k]) || atlasDays.has(k);
   const d = nowMs !== undefined ? new Date(nowMs) : new Date();
-  if (!isStudyDayActive(days[dayKey(d)])) d.setDate(d.getDate() - 1);
-  while (isStudyDayActive(days[dayKey(d)])) {
+  if (!isActive(dayKey(d))) d.setDate(d.getDate() - 1);
+  while (isActive(dayKey(d))) {
     n += 1;
     d.setDate(d.getDate() - 1);
   }
@@ -230,7 +248,7 @@ export function buildDailyProgressSummary(
     }
   }
 
-  const streak = streakOf(progress.days, nowMs);
+  const streak = streakOf(progress.days, nowMs, progress.atlasMemory);
   const totalLearned = Object.keys(progress.cards).length;
   const wordsMet =
     newCount >= settings.dailyNew &&

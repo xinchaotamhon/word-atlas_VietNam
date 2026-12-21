@@ -107,8 +107,8 @@ const overflow = (page) =>
     const selectors = isList
       ? [".row-typing-hint", ".row-typing-done", ".row-typing-prompt", ".row-typing-done-line", ".row-typing-reveal"]
       : [".tile-typing-hint", ".tile-typing-done", ".tile-typing-prompt",
-         ".tile-typing-done-line", ".tile-typing-close", ".tile-typing-reveal",
-         ".tile-revealed-info", ".tile-pos-quiz", ".tile-irreg-drill", ".tile-mem-mini", ".card-freq-rail"];
+        ".tile-typing-done-line", ".tile-typing-close", ".tile-typing-reveal",
+        ".tile-revealed-info", ".tile-pos-quiz", ".tile-irreg-drill", ".tile-mem-mini", ".card-freq-rail"];
     for (const s of selectors) {
       for (const el of document.querySelectorAll(s)) {
         const r = el.getBoundingClientRect();
@@ -744,7 +744,51 @@ try {
     JSON.stringify({ ...fullOpen, wheelDown, wheelUp }),
   );
 
-  // Verify legacy #/arena hash falls back cleanly to Today instead of crashing
+  // Verify POS tooltips, removed Phương pháp nav, and guided spotlight tour
+  await navPage.goto(`${url}/#/atlas?q=gr`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 60_000 });
+  const posTooltips = await navPage.evaluate(() => {
+    const btns = [...document.querySelectorAll('[aria-label="Từ loại"] .chip-btn')];
+    return {
+      total: btns.length,
+      withTitle: btns.filter((b) => (b.getAttribute("title") || "").trim().length >= 8).length,
+      aboutLinks: document.querySelectorAll('a[href="#/about"]').length,
+    };
+  });
+  check(
+    "POS filter chips carry descriptive tooltips and Phương pháp links are removed",
+    posTooltips.total === 9 && posTooltips.withTitle === 9 && posTooltips.aboutLinks === 0,
+    JSON.stringify(posTooltips),
+  );
+
+  await navPage.locator(".atlas-tour-btn").click();
+  await navPage.waitForSelector('.tour-layer[role="dialog"]', { timeout: 10_000 });
+  const tour1 = await navPage.evaluate(() => {
+    const c = document.querySelector(".tour-card");
+    const s = document.querySelector(".tour-spotlight");
+    const r = c?.getBoundingClientRect();
+    return {
+      step: document.querySelector(".tour-step-count")?.textContent?.trim(),
+      hasSpot: Boolean(s),
+      inBounds: Boolean(r && r.left >= 0 && r.right <= window.innerWidth + 1 && r.top >= 0 && r.bottom <= window.innerHeight + 1),
+    };
+  });
+  await navPage.locator(".tour-nav .btn-primary").click();
+  await navPage.waitForTimeout(150);
+  const tour2Step = await navPage.locator(".tour-step-count").textContent();
+  await navPage.keyboard.press("Escape");
+  await navPage.waitForTimeout(150);
+  const tourClosed = (await navPage.locator(".tour-layer").count()) === 0;
+  check(
+    "Atlas guided spotlight tour opens, advances steps, fits viewport, and closes on Esc",
+    Boolean(tour1.step?.startsWith("Bước 1/") && tour1.hasSpot && tour1.inBounds && tour2Step?.startsWith("Bước 2/") && tourClosed),
+    JSON.stringify({ tour1, tour2Step, tourClosed }),
+  );
+
+  // Verify legacy #/arena and #/about hashes fall back cleanly to Today instead of crashing
+  await navPage.goto(`${url}/#/about`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector(".today-head", { timeout: 30_000 });
+  check("Legacy #/about route falls back cleanly to Today with zero errors", (await navPage.locator(".today-head").count()) === 1 && navErrors.length === 0, navErrors.join(" | "));
   await navPage.goto(`${url}/#/arena`, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await navPage.waitForSelector(".today-head", { timeout: 30_000 });
   check("Legacy #/arena route falls back cleanly to Today with zero errors", (await navPage.locator(".today-head").count()) === 1 && navErrors.length === 0, navErrors.join(" | "));
@@ -765,16 +809,17 @@ try {
     };
   });
   check(
-    "Home exposes non-secret data-word-atlas-today JSON and accessible ARIA summary",
+    "Home exposes non-secret data-word-atlas-today JSON and syncs Atlas passes to streak",
     Boolean(
       todayAttrs &&
       todayAttrs.mainHasAttr &&
       todayAttrs.parsed &&
       typeof todayAttrs.parsed.date === "string" &&
-      typeof todayAttrs.parsed.newCount === "number" &&
-      typeof todayAttrs.parsed.reviewCount === "number" &&
+      todayAttrs.parsed.newCount >= 1 &&
+      todayAttrs.parsed.reviewCount >= 1 &&
+      todayAttrs.parsed.correctCount >= 1 &&
       typeof todayAttrs.parsed.dueRemaining === "number" &&
-      typeof todayAttrs.parsed.streak === "number" &&
+      todayAttrs.parsed.streak >= 1 &&
       todayAttrs.parsed.totalLearned >= 1 &&
       todayAttrs.ariaLabel.includes(todayAttrs.parsed.date) &&
       todayAttrs.text.length > 10,
