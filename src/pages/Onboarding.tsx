@@ -93,7 +93,7 @@ export function Onboarding() {
           <button type="button" className="btn btn-ghost" onClick={() => go({ page: "me" })}>
             Đã có dữ liệu? Nhập hoặc đồng bộ ngay
           </button>
-          <p className="muted">Không cần tài khoản. Tiến độ lưu cục bộ trên trình duyệt này và có thể đổi bất kỳ lúc nào trong Hồ sơ &amp; Cài đặt.</p>
+          <p className="muted">Không cần tài khoản. Tiến độ lưu cục bộ trên trình duyệt này và có thể đổi bất kỳ lúc nào trong mục Cài đặt &amp; Đồng bộ ngay dưới trang Tiến độ.</p>
         </div>
       </div>
     </div>

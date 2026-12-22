@@ -1,4 +1,4 @@
-import { BookOpen, ChevronLeft, ChevronRight, Compass, Moon, RefreshCw, Search, Sun, User } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Compass, Moon, RefreshCw, Search, Sun } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AtlasContext, useAtlas, useEntry } from "./atlas/context";
 import { loadOpenAtlas, loadPrivateAtlas } from "./atlas/data";
@@ -8,7 +8,6 @@ import { closeWord, currentLocation, go, useLocation, type Route } from "./lib/r
 import { applyAppUpdate, checkForAppUpdate, type AppVersionInfo } from "./lib/updater";
 import { AtlasPage } from "./pages/Atlas";
 import { Learn } from "./pages/Learn";
-import { Me } from "./pages/Me";
 import { Onboarding } from "./pages/Onboarding";
 import { Practice } from "./pages/Practice";
 import { Today } from "./pages/Today";
@@ -25,12 +24,12 @@ import { Sheet } from "./ui/Sheet";
 import { Toasts } from "./ui/Toast";
 
 const NAV: { page: Route["page"]; label: string; icon: typeof Compass }[] = [
-  { page: "today", label: "Hôm nay & Luyện câu", icon: Compass },
-  { page: "atlas", label: "Từ điển", icon: BookOpen },
+  { page: "today", label: "Tiến độ", icon: Compass },
+  { page: "atlas", label: "Học và làm", icon: BookOpen },
 ];
 
 function isNavActive(tabPage: Route["page"], currentPage: Route["page"]): boolean {
-  if (tabPage === "today") return currentPage === "today" || currentPage === "practice";
+  if (tabPage === "today") return currentPage === "today" || currentPage === "practice" || currentPage === "me";
   return currentPage === tabPage;
 }
 
@@ -41,7 +40,7 @@ function useTheme() {
     if (theme === "system") root.removeAttribute("data-theme");
     else root.setAttribute("data-theme", theme);
     const dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0E1115" : "#EBE3D2");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#14110E" : "#EFE3C6");
   }, [theme]);
   return theme;
 }
@@ -189,10 +188,6 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
             <button className="icon-btn" onClick={() => store.settings({ theme: dark ? "light" : "dark" })} aria-label={dark ? "Chuyển sang nền sáng" : "Chuyển sang nền tối"} title={dark ? "Nền sáng" : "Nền tối"}>
               {dark ? <Sun size={18} /> : <Moon size={18} />}
             </button>
-            <a className={`utility-link ${route.page === "me" ? "is-on" : ""}`} href="#/me" aria-label="Hồ sơ & Cài đặt" title="Hồ sơ & Cài đặt" aria-current={route.page === "me" ? "page" : undefined}>
-              <User size={18} />
-              <span className="utility-text">Hồ sơ</span>
-            </a>
           </div>
         </header>
       )}
@@ -212,11 +207,11 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
             </button>
           </div>
         )}
-        {route.page === "today" && <Today />}
+        {route.page === "today" && <Today privateAvailable={privateAvailable} />}
         {route.page === "atlas" && <AtlasPage route={route} />}
         {route.page === "learn" && <Learn />}
         {route.page === "practice" && <Practice initialFrame={route.frame ?? null} />}
-        {route.page === "me" && <Me privateAvailable={privateAvailable} syncCode={route.syncCode} />}
+        {route.page === "me" && <Today privateAvailable={privateAvailable} syncCode={route.syncCode} openSettingsDefault />}
       </main>
 
       {!focus && (
@@ -224,7 +219,6 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
           <Logo compact />
           <div className="footer-links">
             <span>Chạy cục bộ offline · Mã nguồn mở MIT &amp; CC BY 4.0</span>
-            <a href="#/me">Hồ sơ &amp; Cài đặt</a>
             <a href={REPO_URL} target="_blank" rel="noreferrer">
               GitHub
             </a>

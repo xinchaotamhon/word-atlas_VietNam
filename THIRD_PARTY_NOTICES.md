@@ -17,3 +17,4 @@ Tự học Tiếng Anh · Word Atlas (`tu_hoc_tieng_anh`) code and UI design are
 | **ts-fsrs** (`^5.4.2`) | `package.json` | MIT | FSRS spaced-repetition scheduler |
 | **Trystero** (`0.27.0`) | `package.json` | MIT | Serverless P2P Arena signaling fallback |
 | **Node.js / Vite / TypeScript** | Build & dev toolchain | MIT / Apache-2.0 | Compilation, bundling, and atlas checks |
+| **Archival study photos `hcm-study-1.jpg`, `hcm-study-2.jpg`, `hcm-study-3.jpg`** | `hochiminh.vn` archival galleries (`Bac-Ho-viet-tho-tai-phu-CT.jpg`, `HCM-114.jpg`, `HCM-97.jpg`; resized & cropped locally to `750×500` `3:2`, no watermark) | State archival press source (no explicit `CC0`/`MIT` label — verify licence before redistribution) | Historical home-page illustration (*Bác Hồ writing & studying manuscripts*) |

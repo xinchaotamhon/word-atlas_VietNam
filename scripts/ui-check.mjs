@@ -455,8 +455,8 @@ try {
   check(
     "2-tab shell renders with opaque header, black >=44px Uncle Hồ mark, and 0 slop",
     shellAudit.navLinks.length === 2 &&
-    shellAudit.navLinks[0] === "Hôm nay & Luyện câu" &&
-    shellAudit.navLinks[1] === "Từ điển" &&
+    shellAudit.navLinks[0] === "Tiến độ" &&
+    shellAudit.navLinks[1] === "Học và làm" &&
     shellAudit.tabLinks.length === 2 &&
     shellAudit.topbarBg !== "" &&
     shellAudit.topbarBg !== "rgba(0, 0, 0, 0)" &&
@@ -845,12 +845,12 @@ try {
   );
 
   await navPage.goto(`${url}/#/me`, { waitUntil: "domcontentloaded", timeout: 60_000 });
-  await navPage.waitForSelector(".daily-sync-strip[data-word-atlas-today]", { timeout: 15_000 });
+  await navPage.waitForSelector(".almanac-settings-drawer[open] .daily-sync-strip[data-word-atlas-today]", { timeout: 15_000 });
   const meStatsText = ((await navPage.locator(".stat-strip").first().textContent()) || "").trim();
   const meSummaryJson = await navPage.locator(".daily-sync-strip").first().getAttribute("data-word-atlas-today");
   const meSummaryParsed = meSummaryJson ? JSON.parse(meSummaryJson) : null;
   check(
-    "Profile & Settings (#/me) renders daily summary strip and non-zero learned count",
+    "Legacy #/me link opens merged Cài đặt & Đồng bộ inside Tiến độ with non-zero learned count",
     Boolean(meSummaryParsed && meSummaryParsed.totalLearned >= 1 && meStatsText.includes("Đã học")),
     `meStats=${meStatsText.replace(/\s+/g, " ").slice(0, 80)}`,
   );

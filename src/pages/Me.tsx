@@ -47,9 +47,10 @@ function formatClock(ts: number | null): string {
 interface MeProps {
   privateAvailable: boolean;
   syncCode?: string;
+  embedded?: boolean;
 }
 
-export function Me({ privateAvailable, syncCode }: MeProps) {
+export function SettingsAndSync({ privateAvailable, syncCode, embedded = true }: MeProps) {
   const atlas = useAtlas();
   const progress = useStore((s) => s.progress);
   const settings = useStore((s) => s.settings);
@@ -244,11 +245,13 @@ export function Me({ privateAvailable, syncCode }: MeProps) {
     : "";
 
   return (
-    <div className="page me">
-      <header className="page-head">
-        <h1 className="display">Hồ sơ &amp; Cài đặt</h1>
-        <p className="lede">Theo dõi tiến độ FSRS, tùy chỉnh mục tiêu ngày và đồng bộ dữ liệu học tập an toàn.</p>
-      </header>
+    <div className={embedded ? "settings-sync-embedded" : "page me"}>
+      {!embedded && (
+        <header className="page-head">
+          <h1 className="display">Cài đặt &amp; Đồng bộ</h1>
+          <p className="lede">Theo dõi tiến độ FSRS, tùy chỉnh mục tiêu ngày và đồng bộ dữ liệu học tập an toàn.</p>
+        </header>
+      )}
 
       <section className="stat-strip">
         <div>
@@ -602,6 +605,10 @@ export function Me({ privateAvailable, syncCode }: MeProps) {
       </div>
     </div>
   );
+}
+
+export function Me({ privateAvailable, syncCode }: Omit<MeProps, "embedded">) {
+  return <SettingsAndSync privateAvailable={privateAvailable} syncCode={syncCode} embedded={false} />;
 }
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
