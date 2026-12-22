@@ -174,6 +174,8 @@ const IRREG_PAST = new Set(
   ),
 );
 
+const PAST_CONTRACTIONS = new Set(["didn't", "wasn't", "weren't", "hadn't"]);
+
 const PAST_PARTICIPLE_LIST =
   "been gone done made seen taken given written spoken known found built bought caught taught thought brought kept left sent spent lost won met paid read said told had broken chosen driven eaten fallen forgotten frozen hidden ridden risen shaken shown shrunk sung sunk swum thrown worn torn born sworn woken stolen";
 
@@ -210,6 +212,41 @@ function classifyQuestionGrammar(t: string): GrammarCategoryId {
   return "yesno_question";
 }
 
+const NON_PAST_ED = new Set([
+  "bed",
+  "red",
+  "shed",
+  "fed",
+  "led",
+  "wed",
+  "sled",
+  "speed",
+  "seed",
+  "need",
+  "feed",
+  "weed",
+  "bleed",
+  "breed",
+  "hundred",
+  "deed",
+  "reed",
+  "aged",
+]);
+
+const ADJECTIVAL_USED_PREV = new Set(["a", "an", "the", "this", "that", "these", "those", "my", "your", "his", "her", "our", "their"]);
+
+function isRegularPastWord(word: string, index: number, words: readonly string[]): boolean {
+  if (!/^[a-z]{2,}ed$/.test(word)) return false;
+  if (NON_PASSIVE_ADJ.has(word) || NON_PAST_ED.has(word)) return false;
+  if (word === "used") {
+    const prev = index > 0 ? words[index - 1] : "";
+    const next = index + 1 < words.length ? words[index + 1] : "";
+    // Reduced relative ("tools used by farmers") or attributive modifier ("this used car")
+    if (next === "by" || ADJECTIVAL_USED_PREV.has(prev)) return false;
+  }
+  return true;
+}
+
 /** Classify the primary practical grammar pattern of one daily sentence. */
 export function classifyDailyGrammar(sentence: string): GrammarCategory {
   const t = sentence.trim();
@@ -218,13 +255,13 @@ export function classifyDailyGrammar(sentence: string): GrammarCategory {
 
   const bePassiveMatch = t.match(
     new RegExp(
-      `\\b(?:is|are|was|were|be|been|being)\\s+(?:not\\s+|often\\s+|usually\\s+|always\\s+|already\\s+)?([a-z]{3,}ed|${PAST_PARTICIPLE_LIST.replace(/ /g, "|")})\\b`,
+      `\\b(?:is|are|was|were|be|been|being)\\s+(?:not\\s+|often\\s+|usually\\s+|always\\s+|already\\s+|commonly\\s+|widely\\s+|mainly\\s+|mostly\\s+|rarely\\s+|never\\s+|frequently\\s+|sometimes\\s+|still\\s+)?([a-z]{2,}ed|${PAST_PARTICIPLE_LIST.replace(/ /g, "|")})\\b`,
       "i",
     ),
   );
   const havePerfMatch = t.match(
     new RegExp(
-      `\\b(?:have|has|had|'ve|'d)\\s+(?:just|already|never|ever|always|often|recently|not|n't)?\\s*([a-z]{3,}ed|${PAST_PARTICIPLE_LIST.replace(/ /g, "|")})\\b`,
+      `\\b(?:have|has|had|'ve|'d)\\s+(?:just|already|never|ever|always|often|recently|not|n't)?\\s*([a-z]{2,}ed|${PAST_PARTICIPLE_LIST.replace(/ /g, "|")})\\b`,
       "i",
     ),
   );
@@ -262,11 +299,13 @@ export function classifyDailyGrammar(sentence: string): GrammarCategory {
     id = "there_be";
   } else if (
     bePassiveMatch &&
-    !NON_PASSIVE_ADJ.has(bePassiveMatch[1].toLowerCase())
+    !NON_PASSIVE_ADJ.has(bePassiveMatch[1].toLowerCase()) &&
+    !NON_PAST_ED.has(bePassiveMatch[1].toLowerCase())
   ) {
     id = "passive";
   } else if (
     havePerfMatch &&
+    !NON_PAST_ED.has(havePerfMatch[1].toLowerCase()) &&
     !["fried", "boiled", "baked", "roasted", "cooked", "grilled", "red", "limited"].includes(
       havePerfMatch[1].toLowerCase(),
     )
@@ -290,10 +329,8 @@ export function classifyDailyGrammar(sentence: string): GrammarCategory {
   } else if (IMPERATIVE_STARTS.test(t) && !/^(?:Be\s+(?:a|an|the)|Please\s+[a-z]+\s+is)\b/.test(t)) {
     id = "imperative";
   } else {
-    const hasRegularPast = cleanWords.some(
-      (w) => /^[a-z]{3,}ed$/.test(w) && !NON_PASSIVE_ADJ.has(w) && !["bed", "red", "shed", "fed", "led", "wed", "sled", "speed", "seed", "need", "feed", "weed", "bleed", "breed", "hundred"].includes(w),
-    );
-    const hasIrregularPast = cleanWords.some((w) => IRREG_PAST.has(w));
+    const hasRegularPast = cleanWords.some((w, idx) => isRegularPastWord(w, idx, cleanWords));
+    const hasIrregularPast = cleanWords.some((w) => IRREG_PAST.has(w) || PAST_CONTRACTIONS.has(w));
     const hasHabitual = /\b(?:every\s+(?:day|week|month|year|morning|night)|usually|always|often|sometimes|normally)\b/i.test(t);
     const hasPastTime = /\byesterday\b(?!'s)|\b(?:last\s+(?:night|week|month|year)|ago)\b/i.test(t);
     if (hasIrregularPast || hasRegularPast || (!hasHabitual && hasPastTime)) {

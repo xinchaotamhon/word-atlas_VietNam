@@ -32,6 +32,14 @@ test("detects core daily grammar patterns accurately without vague question buck
   assert.equal(classifyDailyGrammar("This road is wider than the old path.").id, "comparative");
   assert.equal(classifyDailyGrammar("Handle this glass thermometer carefully.").id, "imperative");
   assert.equal(classifyDailyGrammar("She picked up a carrot with her fork.").id, "past_simple");
+  assert.equal(classifyDailyGrammar("We used a compass for navigation during our hike.").id, "past_simple");
+  assert.equal(classifyDailyGrammar("We tied the boat to a post with rope.").id, "past_simple");
+  assert.equal(classifyDailyGrammar("I didn't mean to leave you waiting outside.").id, "past_simple");
+  assert.equal(classifyDailyGrammar("This cupboard is used solely for cleaning supplies.").id, "passive");
+  assert.equal(classifyDailyGrammar("This spice is commonly used in soups and stews.").id, "passive");
+  assert.equal(classifyDailyGrammar("This used car has surprisingly low mileage for its age.").id, "present_simple");
+  assert.equal(classifyDailyGrammar("The museum displays agricultural tools used by local farmers.").id, "present_simple");
+  assert.equal(classifyDailyGrammar("The swimming class welcomes children aged six and above.").id, "present_simple");
   assert.equal(classifyDailyGrammar("The owner of the bakery greets us every morning.").id, "present_simple");
 });
 

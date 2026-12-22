@@ -1946,10 +1946,11 @@ body::before {
 }
 
 .page.atlas .tile-typing-header {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  min-width: 0;
 }
 
 .page.atlas .tile-typing-audio-btn {
@@ -1958,18 +1959,25 @@ body::before {
   border: 1.5px solid var(--terra);
   color: var(--terra-ink);
   font-weight: 600;
-  padding: 3px 8px;
+  font-size: 11px;
+  padding: 3px 6px;
 }
 
 .page.atlas .tile-typing-done {
+  flex: 1 1 auto;
+  min-width: 0;
   border-radius: 0;
   background: var(--sage-soft);
   border: 1.5px solid var(--sage);
   color: var(--sage-ink);
   font-weight: 700;
+  font-size: 10.5px;
   justify-content: center;
   text-align: center;
-  padding: 3px 6px;
+  padding: 3px 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .page.atlas .tile-typing-reveal {
@@ -1982,12 +1990,16 @@ body::before {
 }
 
 .page.atlas .tile-typing-close {
+  flex: 0 0 auto;
+  margin-left: auto;
   border-radius: 0;
   background: var(--paper);
   border: 1.5px solid var(--ink);
   color: var(--ink);
-  min-width: 26px;
-  min-height: 26px;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
   display: inline-grid;
   place-items: center;
 }
