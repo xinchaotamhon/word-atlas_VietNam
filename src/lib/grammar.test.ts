@@ -40,6 +40,11 @@ test("detects core daily grammar patterns accurately without vague question buck
   assert.equal(classifyDailyGrammar("This used car has surprisingly low mileage for its age.").id, "present_simple");
   assert.equal(classifyDailyGrammar("The museum displays agricultural tools used by local farmers.").id, "present_simple");
   assert.equal(classifyDailyGrammar("The swimming class welcomes children aged six and above.").id, "present_simple");
+  assert.equal(classifyDailyGrammar("She cut the apple into slices for her brother.").id, "past_simple");
+  assert.equal(classifyDailyGrammar("The storm cut off electricity to our entire street.").id, "past_simple");
+  assert.equal(classifyDailyGrammar("The repair cost nearly a thousand dollars in total.").id, "past_simple");
+  assert.equal(classifyDailyGrammar("The total cost includes breakfast and a bus ticket.").id, "present_simple");
+  assert.equal(classifyDailyGrammar("The gift set comprises soap, lotion, and a towel.").id, "present_simple");
   assert.equal(classifyDailyGrammar("The owner of the bakery greets us every morning.").id, "present_simple");
 });
 

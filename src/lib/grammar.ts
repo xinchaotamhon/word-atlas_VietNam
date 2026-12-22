@@ -234,6 +234,46 @@ const NON_PAST_ED = new Set([
 ]);
 
 const ADJECTIVAL_USED_PREV = new Set(["a", "an", "the", "this", "that", "these", "those", "my", "your", "his", "her", "our", "their"]);
+const NON_3SG_SUBJECT = new Set([
+  "people",
+  "children",
+  "men",
+  "women",
+  "mice",
+  "feet",
+  "teeth",
+  "geese",
+  "police",
+  "cattle",
+  "staff",
+  "crowd",
+  "family",
+  "team",
+  "class",
+  "group",
+  "they",
+  "we",
+  "you",
+  "i",
+]);
+const SG_INVARIANT_PAST_RX =
+  /^(?:He|She|It|(?:The|A|An|My|Our|His|Her|Your|This|That)\s+(?:[a-z]+\s+)?([a-z]+))\s+(?:just\s+|gently\s+|quickly\s+|slowly\s+|carefully\s+|accidentally\s+|suddenly\s+|already\s+|quietly\s+|firmly\s+|tightly\s+|even\s+)?(put|cut|hit|hurt|set|shut|cost|read|spread|split|bet|quit)\s+([a-z']+)/i;
+
+/** Detect unambiguous 3rd-person singular invariant V1=V2 past verbs ("She cut the apple", "The repair cost..."). */
+function hasSingularInvariantPast(sentence: string, hasHabitual: boolean): boolean {
+  if (hasHabitual) return false;
+  const m = sentence.match(SG_INVARIANT_PAST_RX);
+  if (!m) return false;
+  const noun = (m[1] || "").toLowerCase();
+  if (noun && (noun.endsWith("s") || NON_3SG_SUBJECT.has(noun))) return false;
+  const verb = m[2].toLowerCase();
+  const after = m[3].toLowerCase();
+  // Guard noun phrases like "The total cost includes..." / "The gift set comprises..."
+  if ((verb === "cost" || verb === "set" || verb === "cut") && /^(?:is|are|has|have|was|were|[a-z]{3,}s)$/.test(after)) {
+    return false;
+  }
+  return true;
+}
 
 function isRegularPastWord(word: string, index: number, words: readonly string[]): boolean {
   if (!/^[a-z]{2,}ed$/.test(word)) return false;
@@ -333,7 +373,12 @@ export function classifyDailyGrammar(sentence: string): GrammarCategory {
     const hasIrregularPast = cleanWords.some((w) => IRREG_PAST.has(w) || PAST_CONTRACTIONS.has(w));
     const hasHabitual = /\b(?:every\s+(?:day|week|month|year|morning|night)|usually|always|often|sometimes|normally)\b/i.test(t);
     const hasPastTime = /\byesterday\b(?!'s)|\b(?:last\s+(?:night|week|month|year)|ago)\b/i.test(t);
-    if (hasIrregularPast || hasRegularPast || (!hasHabitual && hasPastTime)) {
+    if (
+      hasIrregularPast ||
+      hasRegularPast ||
+      hasSingularInvariantPast(t, hasHabitual) ||
+      (!hasHabitual && hasPastTime)
+    ) {
       id = "past_simple";
     }
   }
