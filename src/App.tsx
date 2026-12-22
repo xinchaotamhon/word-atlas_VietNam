@@ -9,7 +9,6 @@ import { applyAppUpdate, checkForAppUpdate, type AppVersionInfo } from "./lib/up
 import { AtlasPage } from "./pages/Atlas";
 import { Learn } from "./pages/Learn";
 import { Onboarding } from "./pages/Onboarding";
-import { Practice } from "./pages/Practice";
 import { Today } from "./pages/Today";
 import { cue } from "./lib/sound";
 import { useMountEffect } from "./lib/useMountEffect";
@@ -29,7 +28,7 @@ const NAV: { page: Route["page"]; label: string; icon: typeof Compass }[] = [
 ];
 
 function isNavActive(tabPage: Route["page"], currentPage: Route["page"]): boolean {
-  if (tabPage === "today") return currentPage === "today" || currentPage === "practice" || currentPage === "me";
+  if (tabPage === "today") return currentPage === "today" || currentPage === "me";
   return currentPage === tabPage;
 }
 
@@ -210,7 +209,6 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
         {route.page === "today" && <Today privateAvailable={privateAvailable} />}
         {route.page === "atlas" && <AtlasPage route={route} />}
         {route.page === "learn" && <Learn />}
-        {route.page === "practice" && <Practice initialFrame={route.frame ?? null} />}
         {route.page === "me" && <Today privateAvailable={privateAvailable} syncCode={route.syncCode} openSettingsDefault />}
       </main>
 

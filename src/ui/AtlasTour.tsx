@@ -31,7 +31,7 @@ const ALL_TOUR_STEPS: readonly AtlasTourStep[] = [
     id: "card",
     selector: '[data-tour="atlas-grid"] .tile, [data-tour="atlas-grid"] .row',
     title: "Thẻ luyện gõ & mốc nhớ",
-    body: "Bấm biểu tượng bàn phím để gõ ẩn chữ (hiện nghĩa, IPA, chọn từ loại và V2/V3 nếu là bất quy tắc). Hoàn thành thẻ sẽ tự động cộng vào chuỗi ngày học và hẹn lịch ôn 6 giờ – 30 ngày.",
+    body: "Bấm biểu tượng bàn phím để gõ ẩn chữ (hiện nghĩa, IPA, chọn từ loại 3 lựa chọn, câu ngữ pháp ngẫu nhiên 3 lựa chọn và V2/V3 nếu là bất quy tắc). Hoàn thành thẻ sẽ tự động cộng vào chuỗi ngày học và hẹn lịch ôn 6 giờ – 30 ngày.",
   },
   {
     id: "search",

@@ -32,18 +32,18 @@ test("parseHashLocation and formatRouteHref preserve atlas views and practice fr
   });
 
   assert.deepEqual(parseHashLocation("#/practice?frame=conditional"), {
-    route: { page: "practice", frame: "conditional" },
+    route: { page: "atlas", mode: "daily", grammar: "conditional" },
     word: null,
   });
 
   assert.deepEqual(parseHashLocation("#/practice?frame=invalid_frame"), {
-    route: { page: "practice" },
+    route: { page: "atlas" },
     word: null,
   });
 
   assert.equal(formatRouteHref({ page: "atlas", view: "grammar" }), "#/atlas?view=grammar");
   assert.equal(formatRouteHref({ page: "atlas", view: "irregular" }, "break"), "#/atlas?view=irregular&w=break");
-  assert.equal(formatRouteHref({ page: "practice", frame: "passive" }), "#/practice?frame=passive");
+  assert.equal(formatRouteHref({ page: "atlas", mode: "daily", grammar: "passive" }), "#/atlas?grammar=passive&mode=daily");
   assert.equal(formatRouteHref({ page: "today" }), "#/");
   assert.deepEqual(parseHashLocation("#/me?sync=ab12-cd34"), {
     route: { page: "me", syncCode: "AB12CD34" },

@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Search, X } from "lucide-react";
+import { BookOpen, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useAtlas } from "../atlas/context";
 import {
@@ -171,13 +171,6 @@ export function GrammarReference() {
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={() => go({ page: "practice", frame: cat.id })}
-                >
-                  Luyện khung này <ArrowRight size={16} />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
                   onClick={() => go({ page: "atlas", mode: "daily", grammar: cat.id })}
                 >
                   Xem câu trong Từ điển

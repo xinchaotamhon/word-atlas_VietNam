@@ -415,9 +415,9 @@ function Summary({ session }: { session: ActiveSession }) {
     store.progress((p) => ({ ...p, session: null }));
     go({ page: "today" });
   };
-  const practiceSentences = () => {
+  const openAtlas = () => {
     store.progress((p) => ({ ...p, session: null }));
-    go({ page: "practice" });
+    go({ page: "atlas" });
   };
   const again = () => {
     const { progress, settings } = store.get();
@@ -462,10 +462,10 @@ function Summary({ session }: { session: ActiveSession }) {
             </li>
           ))}
         </ul>
-        <p className="summary-note">Thuật toán FSRS đã lên lịch ôn tiếp theo. Chuyển sang luyện đặt câu ngay khi từ vựng còn mới trong trí nhớ.</p>
+        <p className="summary-note">Thuật toán FSRS đã lên lịch ôn tiếp theo. Đồng chí có thể ôn thêm từ vựng và câu ngữ pháp trong Học và làm.</p>
         <div className="summary-actions">
-          <button className="btn btn-terra" onClick={practiceSentences}>
-            Luyện đặt câu với từ vừa học <ArrowRight size={18} />
+          <button className="btn btn-terra" onClick={openAtlas}>
+            Ôn thẻ trong Học và làm <ArrowRight size={18} />
           </button>
           {wrong.length > 0 && (
             <button className="btn btn-ghost" onClick={again}>

@@ -44,3 +44,33 @@ export function wordHasPos(w: WordRef, filter: string): boolean {
   if (filter === "other") return codes.some((c) => !PRIMARY_POS.has(c));
   return codes.includes(filter);
 }
+
+function stablePosHash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i += 1) {
+    h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  }
+  return h >>> 0;
+}
+
+/** Build a deterministic 3-choice POS quiz for one word: 1 matching answer + 2 distractors. */
+export function buildPosQuiz(
+  w: WordRef,
+): { answerCode: string; choices: readonly [string, string][] } | null {
+  const matching = POS_FILTERS.filter(([code]) => wordHasPos(w, code));
+  if (matching.length === 0) return null;
+  const seed = stablePosHash(w.id || w.word);
+  const answer = matching[seed % matching.length];
+  const nonMatching = POS_FILTERS.filter(([code]) => !wordHasPos(w, code));
+  if (nonMatching.length < 2) {
+    return { answerCode: answer[0], choices: [answer] };
+  }
+  const start = (seed >>> 5) % nonMatching.length;
+  const d1 = nonMatching[start];
+  const stride = 1 + ((seed >>> 11) % (nonMatching.length - 1));
+  const d2 = nonMatching[(start + stride) % nonMatching.length];
+  const items: [string, string][] = [[answer[0], answer[1]], [d1[0], d1[1]], [d2[0], d2[1]]];
+  const rot = (seed >>> 17) % items.length;
+  const rotated = items.map((_, idx) => items[(idx + rot) % items.length]);
+  return { answerCode: answer[0], choices: rotated };
+}

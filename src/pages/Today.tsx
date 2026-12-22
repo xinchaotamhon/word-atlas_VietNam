@@ -239,7 +239,7 @@ export function Today({ privateAvailable = false, syncCode, openSettingsDefault 
       ? isTimeGoal
         ? `Còn ${Math.max(0, settings.dailyMinutes - doneMinutes)} phút để hoàn thành mục tiêu · Ước tính ${plan.minutes} phút (ôn ${plan.due.length}, mới ${plan.fresh.length}).`
         : `Ôn ${plan.due.length} · Mới ${plan.fresh.length} · Ước tính ${plan.minutes} phút hôm nay.`
-      : "Đã xong lượt FSRS hôm nay. Đồng chí có thể luyện đặt câu hoặc học thêm từ mới.";
+      : "Đã xong lượt FSRS hôm nay. Đồng chí có thể ôn thẻ trong Học và làm hoặc học thêm từ mới.";
 
   const activeHoverTip = useMemo(() => {
     if (!hoveredDay) return "";
@@ -409,9 +409,9 @@ export function Today({ privateAvailable = false, syncCode, openSettingsDefault 
                 <button
                   type="button"
                   className="btn btn-ghost almanac-cta-sec"
-                  onClick={() => go({ page: "practice" })}
+                  onClick={() => go({ page: "atlas" })}
                 >
-                  Luyện đặt câu
+                  Mở Học và làm
                 </button>
               </div>
             </div>

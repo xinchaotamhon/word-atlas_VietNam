@@ -1,4 +1,4 @@
-import { isGrammarCategoryId, type GrammarCategoryId } from "./grammar";
+import { isGrammarCategoryId } from "./grammar";
 
 export type Route =
   | { page: "today" }
@@ -13,7 +13,6 @@ export type Route =
       mode?: "word" | "daily" | "ielts";
     }
   | { page: "learn" }
-  | { page: "practice"; frame?: GrammarCategoryId }
   | { page: "me"; syncCode?: string };
 
 export interface Location {
@@ -46,7 +45,10 @@ export function parseHashLocation(hash: string): Location {
     route = { page: "learn" };
   } else if (seg[0] === "practice") {
     const rawFrame = params.get("frame");
-    route = rawFrame && isGrammarCategoryId(rawFrame) ? { page: "practice", frame: rawFrame } : { page: "practice" };
+    route =
+      rawFrame && isGrammarCategoryId(rawFrame)
+        ? { page: "atlas", mode: "daily", grammar: rawFrame }
+        : { page: "atlas" };
   } else if (seg[0] === "me") {
     const rawSync = (params.get("sync") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
     route = rawSync.length >= 4 ? { page: "me", syncCode: rawSync } : { page: "me" };
@@ -67,8 +69,6 @@ export function formatRouteHref(route: Route, word?: string | null): string {
     if (route.q) params.set("q", route.q);
     if (route.view) params.set("view", route.view);
     if (route.mode && route.mode !== "word") params.set("mode", route.mode);
-  } else if (route.page === "practice" && route.frame) {
-    params.set("frame", route.frame);
   } else if (route.page === "me" && route.syncCode) {
     params.set("sync", route.syncCode);
   }

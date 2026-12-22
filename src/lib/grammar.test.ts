@@ -35,7 +35,7 @@ test("detects core daily grammar patterns accurately without vague question buck
   assert.equal(classifyDailyGrammar("The owner of the bakery greets us every morning.").id, "present_simple");
 });
 
-test("buildGrammarQuiz always returns 6 distinct options including the answer", () => {
+test("buildGrammarQuiz defaults to 3 distinct options including the answer", () => {
   const samples = [
     "Although it was raining, we still walked home.",
     "Why are your shoes still wet this morning?",
@@ -47,10 +47,14 @@ test("buildGrammarQuiz always returns 6 distinct options including the answer", 
   ];
   for (const s of samples) {
     const quiz = buildGrammarQuiz(s);
-    assert.equal(quiz.choices.length, 6);
+    assert.equal(quiz.choices.length, 3);
     const ids = new Set(quiz.choices.map((c) => c.id));
-    assert.equal(ids.size, 6);
+    assert.equal(ids.size, 3);
     assert.equal(ids.has(quiz.answer.id), true);
+
+    const quiz6 = buildGrammarQuiz(s, 6);
+    assert.equal(quiz6.choices.length, 6);
+    assert.equal(new Set(quiz6.choices.map((c) => c.id)).size, 6);
   }
   assert.ok(GRAMMAR_CATEGORIES.every((c) => c.id !== ("question" as string)));
 });

@@ -41,7 +41,7 @@ export function Onboarding() {
           <div>
             <h1 className="display">Mỗi từ một ngữ cảnh, ghép câu bật phản xạ</h1>
             <p className="lede">
-              Luyện {atlas.count.toLocaleString()} từ vựng theo lịch FSRS kết hợp đặt câu theo 17 khung ngữ pháp tiếng Anh.
+              Luyện {atlas.count.toLocaleString()} từ vựng theo lịch FSRS kết hợp câu hỏi ngữ pháp ngay trên mỗi thẻ từ.
             </p>
           </div>
           <fieldset>

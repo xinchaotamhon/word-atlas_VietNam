@@ -173,7 +173,7 @@ async function typingChecks(page, pageErrors, { target, forbiddenHint, expectGra
   check(`${label}: the tick is not clipped`, await page.locator(".tile-typing-done, .row-typing-done").first().isVisible());
   if (expectGrammar) {
     const grammarBtns = await page.locator(".tile-grammar-btn").count();
-    check(`${label}: shows 6 daily grammar choices`, grammarBtns === 6, `count=${grammarBtns}`);
+    check(`${label}: shows 3 daily grammar choices`, grammarBtns === 3, `count=${grammarBtns}`);
     if (!isList) {
       const grammarFit = await page.evaluate(() => {
         const card = document.querySelector(".tile");
@@ -492,108 +492,58 @@ try {
       }
     }
   });
-  await navPage.goto(`${url}/#/practice`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  // Seed deterministic learned FSRS word (`visit`) after goal-toggle flush completes
+  await navPage.evaluate(() => {
+    for (const lsName of Object.keys(localStorage)) {
+      if (lsName.startsWith("word-atlas:v2:")) {
+        const parsed = JSON.parse(localStorage.getItem(lsName) || "{}");
+        parsed.cards = {
+          visit: { due: Date.now() - 10_000, s: 2, d: 5, el: 0, sd: 1, ls: 0, reps: 1, lapses: 0, st: 2, seen: Date.now() - 86_400_000 },
+        };
+        parsed.atlasMemory = {};
+        localStorage.setItem(lsName, JSON.stringify(parsed));
+      }
+    }
+  });
+  await navPage.goto(`${url}/#/`, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await navPage.reload({ waitUntil: "domcontentloaded", timeout: 60_000 });
-  await navPage.waitForSelector('select[aria-label="Chọn khung ngữ pháp"]', { timeout: 30_000 });
-  await navPage.selectOption('select[aria-label="Chọn khung ngữ pháp"]', "conditional");
-  await navPage.waitForSelector(".sd-cue-new strong", { timeout: 15_000 });
-  const newTargetWords = await navPage.locator(".sd-cue-new strong[lang='en']").allTextContents();
-  const oldCueInitial = ((await navPage.locator(".sd-cue-old").first().textContent()) || "").toLowerCase();
-  const hasVisibleOldSpoiler = /\bvisit\b/i.test(oldCueInitial) || (await navPage.locator(".sd-cue-old strong[lang='en']").count()) > 0;
-  await navPage.locator("textarea.sd-input").fill("I go to the library.");
-  await navPage.locator("button", { hasText: "Kiểm tra cấu trúc & từ" }).click();
-  await navPage.waitForSelector(".sd-verdict", { timeout: 10_000 });
-  const hardNegVerdict = (await navPage.locator(".sd-verdict").first().textContent()) || "";
-  const validSentence = `If I visit the ${newTargetWords.join(" and ") || "book"} tomorrow, I will speak English clearly.`;
-  await navPage.locator("textarea.sd-input").fill(validSentence);
-  await navPage.locator("button", { hasText: "Kiểm tra cấu trúc & từ" }).click();
-  await navPage.waitForSelector(".sd-verdict", { timeout: 10_000 });
-  const passVerdict = (await navPage.locator(".sd-verdict").first().textContent()) || "";
+  await navPage.waitForSelector(".goal-today-summary[data-word-atlas-today]", { timeout: 15_000 });
+
+  // Verify legacy #/practice route renders Atlas filtered to the requested grammar pattern
+  await navPage.goto(`${url}/#/practice?frame=conditional`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 60_000 });
+  const practiceRedirectCheck = await navPage.evaluate(() => ({
+    hasAtlasPage: document.querySelectorAll(".page.atlas").length === 1,
+    activeMode: document.querySelector('.study-mode-tab[aria-selected="true"]')?.textContent?.trim() || "",
+    activeGrammar: document.querySelector('[aria-label="Ngữ pháp"] .chip-btn.is-on')?.textContent?.trim() || "",
+  }));
   check(
-    "Grammar-Frame SentenceDrill hides old word spoiler, rejects hard negative, and passes valid recall",
-    !hasVisibleOldSpoiler &&
-    !oldCueInitial.includes("chưa có từ đã học") &&
-    newTargetWords.length >= 1 &&
-    hardNegVerdict.includes("Cần chỉnh lại") &&
-    hardNegVerdict.includes("Khung ngữ pháp: Chưa khớp") &&
-    passVerdict.includes("Đạt yêu cầu") &&
-    passVerdict.includes("Khung ngữ pháp: Đúng khung"),
-    JSON.stringify({ newTargetWords, oldCueInitial: oldCueInitial.slice(0, 80), hasVisibleOldSpoiler, hnOk: hardNegVerdict.includes("Chưa khớp"), passOk: passVerdict.includes("Đạt yêu cầu"), passTail: passVerdict.slice(0, 120) }),
+    "Legacy #/practice?frame=... renders Atlas daily grammar filter cleanly",
+    practiceRedirectCheck.hasAtlasPage &&
+    practiceRedirectCheck.activeMode.includes("Câu Hàng ngày") &&
+    practiceRedirectCheck.activeGrammar.includes("Câu điều kiện"),
+    JSON.stringify(practiceRedirectCheck),
   );
 
-  // Practice sentence review also requires 6-choice grammar before moving to the next sentence
-  await navPage.locator(".mode-card", { hasText: "Câu ví dụ" }).click();
-  await navPage.locator(".segmented-wide button", { hasText: "Lộ trình học" }).click();
-  await navPage.locator(".practice-grid button.btn-primary").first().click();
-  await navPage.waitForSelector(".typing-text", { timeout: 15_000 });
-  const practiceTarget = ((await navPage.locator(".typing-text").first().textContent()) || "").trim();
-  await navPage.locator("input.typing-input").first().fill(practiceTarget);
-  await navPage.waitForSelector(".practice-grammar-btn", { timeout: 10_000 });
-  const practiceBtnCount = await navPage.locator(".practice-grammar-btn").count();
-  const practiceInputLocked = (await navPage.locator("input.typing-input").count()) === 0;
-  const helpBeforeGrammar = (await navPage.locator(".typing-help").first().textContent()) || "";
-  for (let i = 0; i < 6; i += 1) {
-    if (await navPage.locator(".practice-grammar-ok").count()) break;
-    const btn = navPage.locator(".practice-grammar-btn:not(.is-wrong)").first();
-    if (!(await btn.count())) break;
-    await btn.click();
-    await navPage.waitForTimeout(80);
-  }
-  await navPage.waitForSelector(".practice-grammar-ok", { timeout: 5_000 });
-  const sentenceMetaCount = await navPage.locator(".practice-sentence-meta .speak").count();
-  const helpBeforeNextClick = (await navPage.locator(".typing-help").first().textContent()) || "";
-  await navPage.locator(".practice-grammar-actions .btn-primary").click();
-  await navPage.waitForTimeout(150);
-  const helpAfterNextClick = (await navPage.locator(".typing-help").first().textContent()) || "";
-  check(
-    "Practice sentence review gates advance behind 6 grammar choices",
-    practiceBtnCount === 6 &&
-    practiceInputLocked &&
-    sentenceMetaCount >= 2 &&
-    helpBeforeGrammar.includes("1/10") &&
-    helpBeforeNextClick.includes("1/10") &&
-    helpAfterNextClick.includes("2/10"),
-    `btns=${practiceBtnCount}, locked=${practiceInputLocked}, metaSpeak=${sentenceMetaCount}, h1=${helpBeforeNextClick}, h2=${helpAfterNextClick}`,
-  );
-
-  // Practice word mode shows Vietnamese meaning + UK/US IPA + Speak card until Tiếp tục / Enter
-  await navPage.locator("button", { hasText: "Kết thúc" }).click();
-  await navPage.locator(".mode-card", { hasText: "Gõ từ" }).click();
-  await navPage.locator(".segmented-wide button", { hasText: "Lộ trình học" }).click();
-  await navPage.locator(".practice-grid button.btn-primary").first().click();
-  await navPage.waitForSelector(".typing-text.is-word", { timeout: 15_000 });
-  const wordTarget = ((await navPage.locator(".typing-text.is-word").first().textContent()) || "").trim();
-  await navPage.locator("input.typing-input").first().fill(wordTarget);
-  await navPage.waitForSelector(".practice-word-reveal", { timeout: 10_000 });
-  const wordRevealSpeakCount = await navPage.locator(".practice-word-reveal .practice-reveal-pron .speak").count();
-  const wordRevealSensesCount = await navPage.locator(".practice-word-reveal .practice-reveal-senses li").count();
-  const wordHelpBeforeContinue = (await navPage.locator(".typing-help").first().textContent()) || "";
-  await navPage.locator(".practice-reveal-actions .btn-primary").click();
-  await navPage.waitForTimeout(150);
-  const wordHelpAfterContinue = (await navPage.locator(".typing-help").first().textContent()) || "";
-  check(
-    "Practice word completion reveals meaning + IPA + Speak until Tiếp tục",
-    wordRevealSpeakCount >= 1 &&
-    wordRevealSensesCount >= 1 &&
-    wordHelpBeforeContinue.includes("1/10") &&
-    wordHelpAfterContinue.includes("2/10"),
-    `speaks=${wordRevealSpeakCount}, senses=${wordRevealSensesCount}, h1=${wordHelpBeforeContinue}, h2=${wordHelpAfterContinue}`,
-  );
-
-  // Atlas 17 Grammar Patterns & Irregular Verbs (V1-V2-V3) keeping 3 primary tabs clean
+  // Atlas 17 Grammar Patterns & Irregular Verbs (V1-V2-V3) keeping 2 primary tabs clean
   await navPage.goto(`${url}/#/atlas`, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await navPage.waitForSelector(".study-mode-tab", { timeout: 15_000 });
   await navPage.locator(".study-mode-tab", { hasText: "17 Mẫu Ngữ pháp" }).click();
   await navPage.waitForSelector(".grammar-card", { timeout: 10_000 });
   const grammarCardCount = await navPage.locator(".grammar-card").count();
   const grammarUrl = navPage.url();
+  const practiceFrameBtnCount = await navPage.locator(".grammar-card button", { hasText: "Luyện khung" }).count();
   await navPage.locator(".grammar-card .btn-primary").first().click();
-  await navPage.waitForSelector('select[aria-label="Chọn khung ngữ pháp"]', { timeout: 10_000 });
-  const jumpedFrameVal = await navPage.locator('select[aria-label="Chọn khung ngữ pháp"]').inputValue();
+  await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 30_000 });
+  const jumpedGrammarUrl = navPage.url();
   check(
-    "Atlas 17 Grammar view renders all 17 patterns and jumps cleanly to Practice frame",
-    grammarUrl.includes("view=grammar") && grammarCardCount === 17 && jumpedFrameVal === "wh_question",
-    `url=${grammarUrl}, cards=${grammarCardCount}, frame=${jumpedFrameVal}`,
+    "Atlas 17 Grammar view omits Luyện khung and opens matching daily sentences in Atlas",
+    grammarUrl.includes("view=grammar") &&
+    grammarCardCount === 17 &&
+    practiceFrameBtnCount === 0 &&
+    jumpedGrammarUrl.includes("mode=daily") &&
+    jumpedGrammarUrl.includes("grammar=wh_question"),
+    `url=${grammarUrl}, cards=${grammarCardCount}, practiceBtns=${practiceFrameBtnCount}, jumped=${jumpedGrammarUrl}`,
   );
 
   await navPage.goto(`${url}/#/atlas?view=irregular`, { waitUntil: "domcontentloaded", timeout: 60_000 });
@@ -646,14 +596,27 @@ try {
     return { text: (el.textContent || "").trim(), fontSize: parseFloat(cs.fontSize) };
   });
   const posChoicesCount = await navPage.locator(".tile-pos-choice").count();
+  const grammarPromptText = ((await navPage.locator(".tile-grammar-prompt").first().textContent()) || "").trim();
+  const grammarChoicesCount = await navPage.locator(".tile-grammar-btn").count();
   const posSkipCount = await navPage.locator(".tile-pos-skip").count();
   const dupIrregInputs = await navPage.locator(".tile-irreg-input").count();
   const irregSummaryText = ((await navPage.locator(".tile-irreg-summary").first().textContent()) || "").trim();
-  await navPage.locator(".tile-pos-choice", { hasText: "Động từ" }).click();
-  await navPage.waitForTimeout(150);
-  const posOkText = ((await navPage.locator(".tile-pos-ok").first().textContent()) || "").trim();
+  let posOkText = "";
+  for (let i = 0; i < posChoicesCount; i += 1) {
+    if (await navPage.locator(".tile-pos-ok").count()) break;
+    await navPage.locator(".tile-pos-choice:not(.is-wrong)").first().click();
+    await navPage.waitForTimeout(100);
+  }
+  posOkText = ((await navPage.locator(".tile-pos-ok").first().textContent()) || "").trim();
+  let grammarOkText = "";
+  for (let i = 0; i < grammarChoicesCount; i += 1) {
+    if (await navPage.locator(".tile-grammar-ok").count()) break;
+    await navPage.locator(".tile-grammar-btn:not(.is-wrong)").first().click();
+    await navPage.waitForTimeout(100);
+  }
+  grammarOkText = ((await navPage.locator(".tile-grammar-ok").first().textContent()) || "").trim();
   check(
-    "Atlas irregular verbs require sequential V1->V2->V3, show prominent IPA & omit redundant POS skip button",
+    "Atlas irregular verbs require sequential V1->V2->V3, show 3-option POS & 3-option random grammar quiz",
     outerPosCount === 0 &&
     afterV1Done === 0 &&
     activeAfterV1.startsWith("V2") &&
@@ -662,15 +625,18 @@ try {
     doneMeaningText.length > 0 &&
     !/^(v|n|adj|adv)\.\s/i.test(doneMeaningText) &&
     Boolean(doneIpaInfo && doneIpaInfo.text.length > 0 && doneIpaInfo.fontSize >= 13) &&
-    posChoicesCount === 8 &&
+    posChoicesCount === 3 &&
+    grammarPromptText.length > 8 &&
+    grammarChoicesCount === 3 &&
     posSkipCount === 0 &&
     dupIrregInputs === 0 &&
     irregSummaryText.includes("swim") &&
     irregSummaryText.includes("swam") &&
     irregSummaryText.includes("swum") &&
     posOkText.includes("Từ loại") &&
+    grammarOkText.includes("Ngữ pháp") &&
     navErrors.length === 0,
-    JSON.stringify({ outerPosCount, afterV1Done, activeAfterV1, afterV2Done, activeAfterV2, doneIpaInfo, posChoicesCount, posSkipCount, dupIrregInputs, irregSummaryText, posOkText, errs: navErrors }),
+    JSON.stringify({ outerPosCount, afterV1Done, activeAfterV1, afterV2Done, activeAfterV2, doneIpaInfo, posChoicesCount, grammarPromptText, grammarChoicesCount, posSkipCount, dupIrregInputs, irregSummaryText, posOkText, grammarOkText, errs: navErrors }),
   );
 
   // Verify multi-row virtual grid typing card never stretches to full .vgrid height

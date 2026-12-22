@@ -337,10 +337,13 @@ const CONFUSION_NEIGHBORS: Record<GrammarCategoryId, GrammarCategoryId[]> = {
   present_simple: ["past_simple", "continuous", "future_modal", "there_be", "imperative"],
 };
 
-/** Build a 6-choice grammar quiz for one daily sentence, deterministically ordered. */
-export function buildGrammarQuiz(sentence: string): GrammarQuiz {
+/** Build a 3-choice grammar quiz for one daily sentence, deterministically ordered. */
+export function buildGrammarQuiz(sentence: string, choiceCount = 3): GrammarQuiz {
   const answer = classifyDailyGrammar(sentence);
-  const distractors = CONFUSION_NEIGHBORS[answer.id].slice(0, 5).map((id) => BY_ID.get(id)!);
+  const clampedCount = Math.min(6, Math.max(2, Math.round(choiceCount)));
+  const distractors = CONFUSION_NEIGHBORS[answer.id]
+    .slice(0, clampedCount - 1)
+    .map((id) => BY_ID.get(id)!);
   const items = [answer, ...distractors];
   const seed = stableHash(sentence);
   const rotated = items.map((_, idx) => items[(idx + (seed % items.length)) % items.length]);
