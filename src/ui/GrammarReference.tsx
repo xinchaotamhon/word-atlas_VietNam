@@ -156,7 +156,7 @@ export function GrammarReference() {
                             type="button"
                             className="chip-btn grammar-word-chip"
                             onClick={() => openWord(wordRef.id)}
-                            title={`Mở từ "${wordRef.word}" trong Từ điển`}
+                            title={`Mở từ "${wordRef.word}" trong Học và làm`}
                           >
                             {wordRef.word}
                           </button>
@@ -173,7 +173,7 @@ export function GrammarReference() {
                   className="btn btn-primary"
                   onClick={() => go({ page: "atlas", mode: "daily", grammar: cat.id })}
                 >
-                  Xem câu trong Từ điển
+                  Xem câu trong Học và làm
                 </button>
               </footer>
             </article>

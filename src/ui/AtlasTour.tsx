@@ -12,34 +12,58 @@ const ALL_TOUR_STEPS: readonly AtlasTourStep[] = [
   {
     id: "modes",
     selector: '[data-tour="atlas-modes"]',
-    title: "Chế độ học",
+    title: "5 chế độ trong Học và làm",
     body: "Chuyển nhanh giữa Từ vựng, Câu Hàng ngày, Ngữ cảnh IELTS, 17 Mẫu Ngữ pháp và bảng Động từ bất quy tắc V1–V2–V3.",
   },
   {
     id: "filters",
     selector: '[data-tour="atlas-filters"]',
     title: "Bộ lọc thông minh",
-    body: "Lọc theo độ khó A1–C2, chủ đề, từ loại và mẫu ngữ pháp. Rê chuột vào từng nút từ loại hoặc ngữ pháp để xem chú thích và ví dụ.",
+    body: "Lọc theo độ khó A1–C2, chủ đề, từ loại và mẫu ngữ pháp. Trên máy tính rê chuột để xem chú thích; trên điện thoại mở mục 17 Mẫu Ngữ pháp hoặc chạm thẻ xem chi tiết.",
   },
   {
     id: "toolbar",
     selector: '[data-tour="atlas-toolbar"]',
-    title: "Trạng thái & công cụ",
-    body: "Lọc nhanh thẻ đến hạn ôn, ẩn bớt thẻ đã xong, trộn ngẫu nhiên, ẩn chữ, che tranh hoặc đổi giữa dạng lưới và danh sách.",
+    title: "Trạng thái & công cụ nhớ",
+    body: "Lọc thẻ đến hạn ôn, ẩn thẻ đã xong, trộn ngẫu nhiên, ẩn/hiện chữ, che tranh (chạm mở 1 giây) hoặc đổi giữa lưới ảnh và danh sách.",
   },
   {
     id: "card",
     selector: '[data-tour="atlas-grid"] .tile, [data-tour="atlas-grid"] .row',
-    title: "Thẻ luyện gõ & mốc nhớ",
-    body: "Bấm biểu tượng bàn phím để gõ ẩn chữ (hiện nghĩa, IPA, chọn từ loại 3 lựa chọn, câu ngữ pháp ngẫu nhiên 3 lựa chọn và V2/V3 nếu là bất quy tắc). Hoàn thành thẻ sẽ tự động cộng vào chuỗi ngày học và hẹn lịch ôn 6 giờ – 30 ngày.",
+    title: "Nghe → Gõ → Quiz → V1–V2–V3",
+    body: "Bấm biểu tượng loa để nghe không lộ chữ, con mắt để xem 1 giây, hoặc bàn phím để gõ ẩn chữ. Gõ đúng sẽ hiện Nghĩa + IPA, chọn Từ loại 1/3 (không bỏ qua), Ngữ pháp ngẫu nhiên 1/3 (bắt buộc khi ôn lại), và gõ tuần tự V1 → V2 → V3 nếu là động từ bất quy tắc.",
+  },
+  {
+    id: "memory",
+    selector: '[data-tour="atlas-grid"] .tile, [data-tour="atlas-grid"] .row',
+    title: "Hẹn lịch ôn & phạt lùi mốc",
+    body: "Nút Đáp án tính 1 lần sai (sai quá 3 lần sẽ lùi mốc nhớ; bấm Esc để đóng). Chạm mở thẻ để chỉnh thanh tần suất 6 giờ – 30 ngày; mỗi thẻ hoàn thành tự cộng vào chuỗi ngày trên tab Tiến độ.",
   },
   {
     id: "search",
     selector: '[data-tour="atlas-search"]',
     title: "Tìm từ nhanh",
-    body: "Gõ từ khóa tiếng Anh ngay tại đây, hoặc bấm ⌘K / phím / ở bất kỳ màn hình nào để mở hộp tìm kiếm nhanh.",
+    body: "Gõ từ tiếng Anh ngay tại đây, hoặc bấm ⌘K / phím / ở bất kỳ màn hình nào để mở hộp tìm kiếm nhanh.",
+  },
+  {
+    id: "sync",
+    selector: '[data-tour="atlas-toolbar"]',
+    title: "Lưu offline & đồng bộ",
+    body: "Mọi tiến độ lưu trực tiếp trên trình duyệt, không cần tài khoản. Mở tab Tiến độ → Cài đặt học tập · Sao lưu & Đồng bộ để xuất tệp JSON hoặc chuyển dữ liệu sang thiết bị khác.",
   },
 ];
+
+function findVisibleTarget(selector: string): HTMLElement | null {
+  const parts = selector.split(",").map((s) => s.trim()).filter(Boolean);
+  for (const part of parts) {
+    const els = document.querySelectorAll<HTMLElement>(part);
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return el;
+    }
+  }
+  return null;
+}
 
 interface RectBox {
   top: number;
@@ -48,11 +72,24 @@ interface RectBox {
   height: number;
 }
 
-export function AtlasTour({ onClose }: { onClose: () => void }) {
-  const steps = useMemo(
-    () => ALL_TOUR_STEPS.filter((s) => Boolean(document.querySelector(s.selector))),
-    [],
-  );
+export function SpotlightTour({
+  steps: rawSteps,
+  onClose,
+  finishLabel = "Xong",
+  skipLabel = "Đóng",
+  className = "",
+  ariaLabelledBy = "atlas-tour-title",
+  allowCenteredFallback = false,
+}: {
+  steps: readonly AtlasTourStep[];
+  onClose: () => void;
+  finishLabel?: string;
+  skipLabel?: string;
+  className?: string;
+  ariaLabelledBy?: string;
+  allowCenteredFallback?: boolean;
+}) {
+  const [steps, setSteps] = useState<readonly AtlasTourStep[] | null>(null);
   const [idx, setIdx] = useState(0);
   const cardRef = useRef<HTMLDivElement>(null);
   const [targetRect, setTargetRect] = useState<RectBox | null>(null);
@@ -62,20 +99,40 @@ export function AtlasTour({ onClose }: { onClose: () => void }) {
     width: 340,
   });
 
-  const step = steps[idx];
+  // Resolve matching DOM targets after commit so sibling headers/pages already exist on first load.
+  useLayoutEffect(() => {
+    const matched = rawSteps.filter((s) => Boolean(findVisibleTarget(s.selector)));
+    if (matched.length > 0) {
+      setSteps(matched);
+    } else if (allowCenteredFallback && rawSteps.length > 0) {
+      setSteps(rawSteps.slice(0, 1));
+    } else {
+      setSteps([]);
+    }
+    setIdx(0);
+  }, [rawSteps, allowCenteredFallback]);
+
+  const step = steps ? steps[idx] : undefined;
 
   const measure = useMemo(
     () => () => {
       if (!step) return;
-      const el = document.querySelector<HTMLElement>(step.selector);
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const cardW = Math.min(356, vw - 24);
+      const cardH = Math.ceil(cardRef.current?.getBoundingClientRect().height || 236);
+      const el = findVisibleTarget(step.selector);
       if (!el) {
         setTargetRect(null);
+        setPopPos({
+          top: Math.max(12, Math.round(vh / 2 - cardH / 2)),
+          left: Math.round((vw - cardW) / 2),
+          width: cardW,
+        });
         return;
       }
       const r = el.getBoundingClientRect();
       const pad = 6;
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
       const rect: RectBox = {
         top: Math.max(4, r.top - pad),
         left: Math.max(4, r.left - pad),
@@ -84,8 +141,6 @@ export function AtlasTour({ onClose }: { onClose: () => void }) {
       };
       setTargetRect(rect);
 
-      const cardW = Math.min(348, vw - 24);
-      const cardH = Math.ceil(cardRef.current?.getBoundingClientRect().height || 236);
       const spaceBelow = vh - (rect.top + rect.height);
       const spaceRight = vw - (rect.left + rect.width);
       const spaceLeft = rect.left;
@@ -116,11 +171,12 @@ export function AtlasTour({ onClose }: { onClose: () => void }) {
   );
 
   useLayoutEffect(() => {
+    if (steps === null) return;
     if (!step) {
       onClose();
       return;
     }
-    const el = document.querySelector<HTMLElement>(step.selector);
+    const el = findVisibleTarget(step.selector);
     if (el) {
       const r = el.getBoundingClientRect();
       if (r.top < 72 || r.bottom > window.innerHeight - 24) {
@@ -133,6 +189,7 @@ export function AtlasTour({ onClose }: { onClose: () => void }) {
   }, [step, measure, onClose]);
 
   useEffect(() => {
+    if (!steps || steps.length === 0) return;
     const onResize = () => measure();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -155,12 +212,17 @@ export function AtlasTour({ onClose }: { onClose: () => void }) {
       window.removeEventListener("scroll", onResize);
       window.removeEventListener("keydown", onKey);
     };
-  }, [measure, onClose, idx, steps.length]);
+  }, [measure, onClose, idx, steps]);
 
-  if (!step) return null;
+  if (!steps || !step) return null;
 
   return (
-    <div className="tour-layer" role="dialog" aria-modal="true" aria-labelledby="atlas-tour-title">
+    <div
+      className={`tour-layer ${className}`.trim()}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={ariaLabelledBy}
+    >
       <div className="tour-backdrop" onClick={onClose} aria-hidden="true" />
       {targetRect && (
         <div
@@ -174,6 +236,7 @@ export function AtlasTour({ onClose }: { onClose: () => void }) {
           aria-hidden="true"
         />
       )}
+      {!targetRect && <div className="tour-dim" aria-hidden="true" />}
       <div
         ref={cardRef}
         className="tour-card"
@@ -193,13 +256,13 @@ export function AtlasTour({ onClose }: { onClose: () => void }) {
             <X size={16} />
           </button>
         </div>
-        <h2 id="atlas-tour-title" className="tour-title">
+        <h2 id={ariaLabelledBy} className="tour-title">
           {step.title}
         </h2>
         <p className="tour-body">{step.body}</p>
         <div className="tour-actions">
           <button type="button" className="btn btn-ghost tour-skip" onClick={onClose}>
-            Đóng
+            {skipLabel}
           </button>
           <div className="tour-nav">
             <button
@@ -215,7 +278,7 @@ export function AtlasTour({ onClose }: { onClose: () => void }) {
               className="btn btn-primary"
               onClick={() => (idx >= steps.length - 1 ? onClose() : setIdx((i) => i + 1))}
             >
-              {idx >= steps.length - 1 ? "Xong" : (
+              {idx >= steps.length - 1 ? finishLabel : (
                 <>
                   Tiếp <ChevronRight size={16} />
                 </>
@@ -226,4 +289,8 @@ export function AtlasTour({ onClose }: { onClose: () => void }) {
       </div>
     </div>
   );
+}
+
+export function AtlasTour({ onClose }: { onClose: () => void }) {
+  return <SpotlightTour steps={ALL_TOUR_STEPS} onClose={onClose} />;
 }

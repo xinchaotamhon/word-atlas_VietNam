@@ -291,11 +291,30 @@ function localProgressSync(
         writeAtomicJson(progressFile, obj.backup);
         const cleanSummary = sanitizeSummaryPayload(obj.summary);
         if (cleanSummary) {
-          writeAtomicJson(todayFile, {
-            ...cleanSummary,
-            datasetId: obj.backup.progress.datasetId,
-            updatedAt: new Date().toISOString(),
-          });
+          let allowWriteToday = true;
+          if (fs.existsSync(todayFile)) {
+            try {
+              const prev = JSON.parse(fs.readFileSync(todayFile, "utf8")) as Record<string, unknown>;
+              const sameDate = prev?.date === cleanSummary.date;
+              const num = (o: Record<string, unknown>, k: string) => (typeof o[k] === "number" && Number.isFinite(o[k]) ? Number(o[k]) : 0);
+              const score = (o: Record<string, unknown>) =>
+                num(o, "newCount") + num(o, "reviewCount") + num(o, "atlasCardsLearned") + num(o, "totalLearned") + num(o, "studySeconds") + num(o, "composeToday");
+              if (sameDate) {
+                if (prev.dailyTargetMet === true && cleanSummary.dailyTargetMet === false) allowWriteToday = false;
+                else if (score(prev) > 0 && score(cleanSummary) === 0) allowWriteToday = false;
+              }
+            } catch {
+              /* replace corrupt file */
+            }
+          }
+          if (allowWriteToday) {
+            writeAtomicJson(todayFile, {
+              ...cleanSummary,
+              datasetId: obj.backup.progress.datasetId,
+              source: "vite-local-sync",
+              updatedAt: new Date().toISOString(),
+            });
+          }
         }
         sendJson(res, 200, { ok: true, updatedAt: new Date().toISOString() });
       })

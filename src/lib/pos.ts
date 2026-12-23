@@ -1,9 +1,10 @@
 import type { WordRef } from "../atlas/types";
+import { lookupIrregularVerb } from "./irregularVerbs";
 
 export const ALL_POS_HINT = "Hiện tất cả từ loại.";
 
 export const POS_DESCRIPTIONS: Record<string, string> = {
-  v: "Động từ: chỉ hành động hoặc trạng thái (go, think, grip).",
+  v: "Động từ thường + bất quy tắc (V): chỉ gồm động từ bất quy tắc và các từ chỉ mang từ loại động từ (go, arrive, remember…).",
   n: "Danh từ: chỉ người, sự vật, địa điểm hoặc ý niệm (book, city, idea).",
   adj: "Tính từ: miêu tả tính chất, đặc điểm của danh từ (clear, warm, quiet).",
   adv: "Trạng từ: bổ nghĩa cho động từ, tính từ hoặc cả câu (quickly, very, often).",
@@ -14,7 +15,7 @@ export const POS_DESCRIPTIONS: Record<string, string> = {
 };
 
 export const POS_FILTERS: readonly [string, string][] = [
-  ["v", "Động từ (V)"],
+  ["v", "Động từ thường + BQT (V)"],
   ["n", "Danh từ (N)"],
   ["adj", "Tính từ (Adj)"],
   ["adv", "Trạng từ (Adv)"],
@@ -38,11 +39,22 @@ function extractPosCodes(pos: readonly string[] | undefined): string[] {
   return out;
 }
 
-/** Check whether a word entry matches a selected POS filter chip. */
+/** Check whether a word entry truly possesses a given POS tag (used by quizzes so dual-POS words never turn real tags into distractors). */
 export function wordHasPos(w: WordRef, filter: string): boolean {
   const codes = extractPosCodes(w.pos);
   if (filter === "other") return codes.some((c) => !PRIMARY_POS.has(c));
   return codes.includes(filter);
+}
+
+/** Check whether a word entry matches a selected POS filter chip (for `v`, keeps only pure verbs and irregular verbs that function as verbs). */
+export function wordMatchesPosFilter(w: WordRef, filter: string): boolean {
+  if (filter === "v") {
+    const codes = extractPosCodes(w.pos);
+    const isPureVerb = codes.length === 1 && codes[0] === "v";
+    const isIrregularVerb = codes.includes("v") && Boolean(lookupIrregularVerb(w.word));
+    return isPureVerb || isIrregularVerb;
+  }
+  return wordHasPos(w, filter);
 }
 
 function stablePosHash(s: string): number {

@@ -165,7 +165,7 @@ export function IrregularVerbsView() {
                         className="irreg-word-link"
                         lang="en"
                         onClick={() => openWord(atlasRef.id)}
-                        title={`Mở thẻ từ "${verb.v1}" trong Từ điển`}
+                        title={`Mở thẻ từ "${verb.v1}" trong Học và làm`}
                       >
                         {verb.v1}
                       </button>

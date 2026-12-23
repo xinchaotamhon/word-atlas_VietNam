@@ -1,101 +1,81 @@
-import { ArrowRight } from "lucide-react";
-import { useState } from "react";
+import { useMemo } from "react";
 import { useAtlas } from "../atlas/context";
-import { go } from "../lib/router";
 import { store } from "../store/store";
-import { Logo } from "../ui/Logo";
-
-const LEVELS = [
-  ["A2", "Cơ bản", "Từ vựng giao tiếp hằng ngày"],
-  ["B1", "Trung cấp", "Mục tiêu giao tiếp & IELTS 5.5–6.0"],
-  ["B2", "Trung cao", "Mục tiêu nói tự tin & IELTS 6.5–7.0"],
-  ["C1", "Nâng cao", "Diễn đạt học thuật & IELTS 7.5+"],
-] as const;
-
-const WORD_GOALS = [5, 10, 15, 20] as const;
-const MINUTE_GOALS = [15, 30, 45, 60] as const;
+import { SpotlightTour, type AtlasTourStep } from "../ui/AtlasTour";
 
 export function Onboarding() {
   const atlas = useAtlas();
-  const [level, setLevel] = useState(1);
-  const [goalMode, setGoalMode] = useState<"words" | "time">("words");
-  const [wordGoal, setWordGoal] = useState(10);
-  const [minuteGoal, setMinuteGoal] = useState(30);
+  const steps = useMemo<readonly AtlasTourStep[]>(
+    () => [
+      {
+        id: "welcome",
+        selector: ".topbar-logo",
+        title: "Chào mừng tới Tự học Ngoại ngữ",
+        body: `Kho ${atlas.count.toLocaleString()} từ vựng, câu giao tiếp, ngữ cảnh IELTS, 17 mẫu ngữ pháp và động từ bất quy tắc V1–V2–V3 — chạy offline ngay trên trình duyệt, không cần tài khoản hay chọn trình độ trước.`,
+      },
+      {
+        id: "nav-today",
+        selector: '.topnav a[href="#/"], .tabbar a[href="#/"]',
+        title: "Tab Tiến độ",
+        body: "Theo dõi số lượt học hôm nay, chuỗi ngày, nhịp học 7 ngày, lời dạy của Bác Hồ và mục Cài đặt · Sao lưu & Đồng bộ nằm ngay bên dưới.",
+      },
+      {
+        id: "nav-atlas",
+        selector: '.topnav a[href="#/atlas"], .tabbar a[href="#/atlas"]',
+        title: "Tab Học và làm",
+        body: "Nơi luyện toàn bộ từ vựng, câu Hàng ngày, ngữ cảnh IELTS, 17 mẫu ngữ pháp và bảng động từ bất quy tắc V1–V2–V3. Vào tab này bấm nút «Hướng dẫn» để xem chi tiết từng vùng thẻ.",
+      },
+      {
+        id: "today-goal",
+        selector: ".almanac-tally-band",
+        title: "Bắt đầu học & ôn hằng ngày",
+        body: "Bấm «Bắt đầu học & ôn» để luyện theo lịch FSRS (mặc định 10 từ mới/ngày — đổi được trong Cài đặt), hoặc bấm «Mở Học và làm» để tự chọn từ, câu và ngữ pháp.",
+      },
+      {
+        id: "atlas-modes",
+        selector: '[data-tour="atlas-modes"]',
+        title: "5 chế độ trong Học và làm",
+        body: "Chuyển nhanh giữa Từ vựng, Câu Hàng ngày, Ngữ cảnh IELTS, 17 Mẫu Ngữ pháp và bảng Động từ bất quy tắc V1–V2–V3.",
+      },
+      {
+        id: "atlas-card",
+        selector: '[data-tour="atlas-grid"] .tile, [data-tour="atlas-grid"] .row',
+        title: "Thẻ luyện phản xạ",
+        body: "Nghe bằng biểu tượng loa, hé lộ 1 giây bằng con mắt, hoặc bấm bàn phím để gõ ẩn chữ → chọn Từ loại → Ngữ pháp ngẫu nhiên 17 dạng → V1–V2–V3.",
+      },
+      {
+        id: "search",
+        selector: ".search-pill",
+        title: "Tìm từ nhanh mọi lúc",
+        body: "Bấm vào đây hoặc nhấn ⌘K / phím / ở bất kỳ màn hình nào để mở hộp tra cứu nhanh.",
+      },
+      {
+        id: "tools",
+        selector: ".topbar-tools",
+        title: "Âm nền & Giao diện",
+        body: "Chọn âm thanh nền tập trung (hoặc nhạc của bạn) và chuyển đổi nhanh giữa nền Sáng / Tối.",
+      },
+      {
+        id: "sync",
+        selector: ".almanac-settings-drawer",
+        title: "Lưu offline & Đồng bộ",
+        body: "Dữ liệu lưu cục bộ trên trình duyệt. Mở mục Cài đặt học tập · Sao lưu & Đồng bộ để đổi số từ/ngày, xuất tệp JSON hoặc đồng bộ sang thiết bị khác.",
+      },
+    ],
+    [atlas.count],
+  );
 
-  const finish = () =>
-    store.settings({
-      onboarded: true,
-      startLevel: Math.max(0, atlas.cefr.indexOf(LEVELS[level][0])),
-      goalMode,
-      dailyNew: wordGoal,
-      dailyMinutes: minuteGoal,
-    });
+  const finish = () => store.settings({ onboarded: true });
 
   return (
-    <div className="onboard" role="dialog" aria-modal="true" aria-label="Thiết lập lộ trình học">
-      <div className="onboard-card">
-        <div className="onboard-top">
-          <Logo markSize={58} />
-        </div>
-        <div className="onboard-body">
-          <div>
-            <h1 className="display">Mỗi từ một ngữ cảnh, ghép câu bật phản xạ</h1>
-            <p className="lede">
-              Luyện {atlas.count.toLocaleString()} từ vựng theo lịch FSRS kết hợp câu hỏi ngữ pháp ngay trên mỗi thẻ từ.
-            </p>
-          </div>
-          <fieldset>
-            <legend>Trình độ xuất phát</legend>
-            <div className="choice-grid">
-              {LEVELS.map(([code, name, desc], i) => (
-                <button key={code} type="button" className={`choice ${level === i ? "is-on" : ""}`} onClick={() => setLevel(i)} aria-pressed={level === i}>
-                  <span className={`chip chip-level lv-${code}`}>{code}</span>
-                  <b>{name}</b>
-                  <small>{desc}</small>
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend>Cách tính mục tiêu hằng ngày</legend>
-            <div className="segmented segmented-wide">
-              <button type="button" className={goalMode === "words" ? "is-on" : ""} onClick={() => setGoalMode("words")} aria-pressed={goalMode === "words"}>
-                Theo số từ
-              </button>
-              <button type="button" className={goalMode === "time" ? "is-on" : ""} onClick={() => setGoalMode("time")} aria-pressed={goalMode === "time"}>
-                Theo thời gian
-              </button>
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend>{goalMode === "words" ? "Số từ mới mỗi ngày" : "Thời lượng luyện mỗi ngày"}</legend>
-            {goalMode === "words" ? (
-              <div className="segmented segmented-wide">
-                {WORD_GOALS.map((n) => (
-                  <button key={n} type="button" className={wordGoal === n ? "is-on" : ""} onClick={() => setWordGoal(n)} aria-pressed={wordGoal === n}>
-                    {n} từ{n === 10 ? " · Đề xuất" : ""}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="segmented segmented-wide">
-                {MINUTE_GOALS.map((m) => (
-                  <button key={m} type="button" className={minuteGoal === m ? "is-on" : ""} onClick={() => setMinuteGoal(m)} aria-pressed={minuteGoal === m}>
-                    {m} phút{m === 30 ? " · Đề xuất" : ""}
-                  </button>
-                ))}
-              </div>
-            )}
-          </fieldset>
-          <button type="button" className="btn btn-primary btn-xl" onClick={finish}>
-            Bắt đầu học ngay <ArrowRight size={20} />
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={() => go({ page: "me" })}>
-            Đã có dữ liệu? Nhập hoặc đồng bộ ngay
-          </button>
-          <p className="muted">Không cần tài khoản. Tiến độ lưu cục bộ trên trình duyệt này và có thể đổi bất kỳ lúc nào trong mục Cài đặt &amp; Đồng bộ ngay dưới trang Tiến độ.</p>
-        </div>
-      </div>
-    </div>
+    <SpotlightTour
+      steps={steps}
+      onClose={finish}
+      finishLabel="Bắt đầu học"
+      skipLabel="Bỏ qua"
+      className="onboard-tour"
+      ariaLabelledBy="onboard-tour-title"
+      allowCenteredFallback
+    />
   );
 }

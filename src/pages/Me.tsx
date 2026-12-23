@@ -130,7 +130,7 @@ export function SettingsAndSync({ privateAvailable, syncCode, embedded = true }:
       return;
     }
     if (r.addedCards > 0 || r.addedAtlas > 0) {
-      toast(`Đã gộp thêm ${r.addedCards} từ FSRS và ${r.addedAtlas} thẻ Từ điển (tổng ${r.cards} từ)`, "ok");
+      toast(`Đã gộp thêm ${r.addedCards} từ FSRS và ${r.addedAtlas} thẻ Học và làm (tổng ${r.cards} từ)`, "ok");
     } else if (r.changed) {
       toast(`Đã cập nhật và đồng bộ dữ liệu (${r.cards} từ)`, "ok");
     } else {
@@ -214,7 +214,7 @@ export function SettingsAndSync({ privateAvailable, syncCode, embedded = true }:
       onComplete(result) {
         receiverRef.current = null;
         setRelayBusy("idle");
-        const msg = `Đã nhận và gộp xong (${result.cards} từ, thêm ${result.addedCards} từ FSRS & ${result.addedAtlas} thẻ Từ điển).`;
+        const msg = `Đã nhận và gộp xong (${result.cards} từ, thêm ${result.addedCards} từ FSRS & ${result.addedAtlas} thẻ Học và làm).`;
         setRelayMessage(msg);
         toast(msg, "ok");
       },
@@ -276,13 +276,6 @@ export function SettingsAndSync({ privateAvailable, syncCode, embedded = true }:
             <small>%</small>
           </dd>
         </div>
-        <div>
-          <dt>Thời gian học</dt>
-          <dd>
-            {stats.minutes}
-            <small>phút</small>
-          </dd>
-        </div>
       </section>
 
       <p
@@ -321,30 +314,11 @@ export function SettingsAndSync({ privateAvailable, syncCode, embedded = true }:
 
         <section className="panel settings">
           <h2 className="panel-title">Cài đặt học tập</h2>
-          <Field label="Chế độ mục tiêu" hint="Chọn theo dõi tiến độ ngày theo số từ/lượt hoặc theo số phút học.">
-            <div className="segmented">
-              <button type="button" className={settings.goalMode === "words" ? "is-on" : ""} onClick={() => set({ goalMode: "words" })}>
-                Số từ
-              </button>
-              <button type="button" className={settings.goalMode === "time" ? "is-on" : ""} onClick={() => set({ goalMode: "time" })}>
-                Thời gian
-              </button>
-            </div>
-          </Field>
           <Field label="Từ mới mỗi ngày" hint="Ôn tập không giới hạn, thuật toán FSRS sắp xếp thẻ sắp quên.">
             <div className="segmented">
               {[5, 10, 15, 20, 30].map((n) => (
                 <button key={n} type="button" className={settings.dailyNew === n ? "is-on" : ""} onClick={() => set({ dailyNew: n })}>
                   {n}
-                </button>
-              ))}
-            </div>
-          </Field>
-          <Field label="Mục tiêu phút/ngày" hint="Tổng thời gian học FSRS và luyện đặt câu trong ngày.">
-            <div className="segmented">
-              {[15, 30, 45, 60].map((m) => (
-                <button key={m} type="button" className={settings.dailyMinutes === m ? "is-on" : ""} onClick={() => set({ dailyMinutes: m })}>
-                  {m}p
                 </button>
               ))}
             </div>

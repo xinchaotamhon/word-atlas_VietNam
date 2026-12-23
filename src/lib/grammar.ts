@@ -431,3 +431,93 @@ export function buildGrammarQuiz(sentence: string, choiceCount = 3): GrammarQuiz
   const rotated = items.map((_, idx) => items[(idx + (seed % items.length)) % items.length]);
   return { answer, choices: rotated };
 }
+
+export interface GrammarSentenceItem {
+  wordId: string;
+  en: string;
+  vi: string;
+}
+
+export interface GrammarDeckState {
+  bag: GrammarCategoryId[];
+  last?: GrammarCategoryId;
+}
+
+/** Group daily sentences by their classified grammar category, guaranteeing all 17 buckets are non-empty. */
+export function groupSentencesByGrammar(
+  sentences: Record<string, [string, string]>,
+): Map<GrammarCategoryId, GrammarSentenceItem[]> {
+  const buckets = new Map<GrammarCategoryId, GrammarSentenceItem[]>();
+  for (const cat of GRAMMAR_CATEGORIES) buckets.set(cat.id, []);
+  for (const [wordId, pair] of Object.entries(sentences)) {
+    const en = pair?.[0];
+    if (!en) continue;
+    const catId = classifyDailyGrammar(en).id;
+    buckets.get(catId)!.push({ wordId, en, vi: pair[1] || "" });
+  }
+  for (const cat of GRAMMAR_CATEGORIES) {
+    const list = buckets.get(cat.id)!;
+    if (list.length === 0) {
+      list.push(...GRAMMAR_DAILY_SAMPLES[cat.id]);
+    }
+  }
+  return buckets;
+}
+
+/** Build a shuffled bag containing all 17 grammar category IDs once, avoiding an immediate repeat of `avoidNext`. */
+export function createShuffledGrammarBag(
+  rand: () => number = Math.random,
+  avoidNext?: GrammarCategoryId,
+): GrammarCategoryId[] {
+  const ids = GRAMMAR_CATEGORIES.map((c) => c.id);
+  for (let i = ids.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = ids[i];
+    ids[i] = ids[j];
+    ids[j] = tmp;
+  }
+  if (avoidNext && ids.length > 1 && ids[ids.length - 1] === avoidNext) {
+    const swapIdx = Math.floor(rand() * (ids.length - 1));
+    const tmp = ids[ids.length - 1];
+    ids[ids.length - 1] = ids[swapIdx];
+    ids[swapIdx] = tmp;
+  }
+  return ids;
+}
+
+/** Sanitize a persisted grammar deck bag from storage (keeping only valid unique category IDs). */
+export function sanitizeGrammarDeck(raw: unknown): GrammarDeckState {
+  if (!raw || typeof raw !== "object") return { bag: [] };
+  const obj = raw as { bag?: unknown; last?: unknown };
+  const seen = new Set<GrammarCategoryId>();
+  const bag: GrammarCategoryId[] = [];
+  if (Array.isArray(obj.bag)) {
+    for (const id of obj.bag) {
+      if (typeof id === "string" && isGrammarCategoryId(id) && !seen.has(id)) {
+        seen.add(id);
+        bag.push(id);
+      }
+    }
+  }
+  const last =
+    typeof obj.last === "string" && isGrammarCategoryId(obj.last) ? obj.last : undefined;
+  return last ? { bag, last } : { bag };
+}
+
+/** Draw one sentence from the next grammar category in a shuffled 17-category cycle so every pattern gets reviewed. */
+export function drawBalancedGrammarSentence(
+  grouped: Map<GrammarCategoryId, GrammarSentenceItem[]>,
+  deck: GrammarDeckState,
+  rand: () => number = Math.random,
+): { item: GrammarSentenceItem; categoryId: GrammarCategoryId; nextDeck: GrammarDeckState } {
+  const bag = deck.bag.length > 0 ? [...deck.bag] : createShuffledGrammarBag(rand, deck.last);
+  const categoryId = bag.pop()!;
+  const pool = grouped.get(categoryId);
+  const candidates = pool && pool.length > 0 ? pool : GRAMMAR_DAILY_SAMPLES[categoryId];
+  const pickIdx = Math.min(candidates.length - 1, Math.max(0, Math.floor(rand() * candidates.length)));
+  return {
+    item: candidates[pickIdx],
+    categoryId,
+    nextDeck: { bag, last: categoryId },
+  };
+}

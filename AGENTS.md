@@ -266,7 +266,11 @@ git push origin main
 > `npx tsc --noEmit`, `node --import tsx --test src/**/*.test.ts && node scripts/check-atlas.mjs`, và `node node_modules/vite/bin/vite.js build`.
 >
 > Bước 3b, chỉ sau khi đã build `dist\`: `node scripts\ui-check.mjs --serve` tự mở server rồi cho
-> Chrome thật chạy qua thẻ gõ ôn tập (70 phép kiểm) — đây là bước thay cho việc "nhìn ảnh chụp mà đoán".
+> Chrome thật chạy qua thẻ gõ ôn tập (86 phép kiểm) — đây là bước thay cho việc "nhìn ảnh chụp mà đoán".
+>
+> **Mẹo tái build nhanh khi chỉ sửa `src/` (đo 2026-12-23):** `vite build` mặc định chép lại toàn bộ `public/` (~700 MB / 37k tệp) mất ~`6m26s`. Khi `public/` không đổi và `dist/` đã có sẵn tài nguyên, có thể xóa `dist/assets` rồi chạy `node --input-type=module -e 'import fs from "node:fs"; import { build } from "vite"; fs.rmSync("dist/assets",{recursive:true,force:true}); await build({ build: { copyPublicDir: false, emptyOutDir: false } });'` để đóng gói lại JS/CSS trong **~4,35 s** (lưu ý: khi deploy hoặc đổi `public/`, vẫn phải build đầy đủ).
+>
+> **Bẫy React DOM-query (`SpotlightTour`):** không gọi `document.querySelector` trong `useMemo` pha render để lọc bước tour (gây đếm sai `Bước 1/1` khi sibling `<header>`/`<main>` chưa commit ở lần mount đầu). Luôn dò selector trong `useLayoutEffect` sau khi commit (xem `src/ui/AtlasTour.tsx`).
 
 Sau khi push, kiểm tra GitHub Actions workflow bằng lệnh:
 

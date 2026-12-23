@@ -1,4 +1,4 @@
-import { ArrowRight, Check, ChevronDown, Settings2 } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, HelpCircle, Settings2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { prefetch, useAtlas } from "../atlas/context";
 import { go } from "../lib/router";
@@ -30,6 +30,11 @@ const STUDY_PHOTOS = [
     alt: "Bác Hồ ngồi trong hang đá tập trung duyệt bản thảo viết tay",
   },
 ] as const;
+
+const FIXED_MOTTO = {
+  text: "“Một ngày 10 chữ, mười ngày 100 chữ, một tháng là 300 chữ, một năm là cũng thạo kha khá rồi đấy. Mà chỉ có chí thôi là làm được.”",
+  src: "Lời kể về phương pháp tự học ngoại ngữ của Bác Hồ",
+} as const;
 
 const LEARNING_QUOTES = [
   {
@@ -182,13 +187,9 @@ export function Today({ privateAvailable = false, syncCode, openSettingsDefault 
   const active = progress.session && !progress.session.finished ? progress.session : null;
   const total = plan.due.length + plan.fresh.length;
 
-  const isTimeGoal = settings.goalMode === "time";
-  const wordGoal = Math.max(1, settings.dailyNew + Math.min(plan.due.length, 60));
   const doneWords = today?.r ?? 0;
-  const doneSeconds = today?.t ?? 0;
-  const doneMinutes = Math.floor(doneSeconds / 60);
-  const timeTargetSeconds = Math.max(60, settings.dailyMinutes * 60);
-  const goalRatio = Math.max(0, Math.min(1, isTimeGoal ? doneSeconds / timeTargetSeconds : doneWords / wordGoal));
+  const wordGoal = Math.max(1, settings.dailyNew + Math.min(plan.due.length, 60));
+  const goalRatio = Math.max(0, Math.min(1, doneWords / wordGoal));
   const filledSeals = Math.round(goalRatio * SEAL_INDICES.length);
 
   const start = (opts?: { reviewOnly?: boolean; extra?: number }) => {
@@ -211,18 +212,17 @@ export function Today({ privateAvailable = false, syncCode, openSettingsDefault 
     d.setDate(d.getDate() - (6 - i));
     const k = dayKey(d);
     const stat = progress.days[k];
-    const value = isTimeGoal ? Math.round((stat?.t ?? 0) / 60) : (stat?.r ?? 0);
+    const value = stat?.r ?? 0;
     return {
       k,
       label: VI_DAYS_SHORT[d.getDay()],
-      words: stat?.r ?? 0,
-      mins: Math.round((stat?.t ?? 0) / 60),
+      words: value,
       value,
       today: i === 6,
     };
   });
 
-  const maxWeekVal = Math.max(isTimeGoal ? settings.dailyMinutes : 40, ...week.map((d) => d.value));
+  const maxWeekVal = Math.max(40, ...week.map((d) => d.value));
   const summary = useMemo(
     () => buildDailyProgressSummary(atlas, progress, settings, todayDate.getTime()),
     [atlas, progress, settings, todayDate],
@@ -236,20 +236,17 @@ export function Today({ privateAvailable = false, syncCode, openSettingsDefault 
   const goalNote = active
     ? `Đang dở ${active.steps.length - active.index} bước FSRS đã lưu, bấm để tiếp tục ngay.`
     : total > 0
-      ? isTimeGoal
-        ? `Còn ${Math.max(0, settings.dailyMinutes - doneMinutes)} phút để hoàn thành mục tiêu · Ước tính ${plan.minutes} phút (ôn ${plan.due.length}, mới ${plan.fresh.length}).`
-        : `Ôn ${plan.due.length} · Mới ${plan.fresh.length} · Ước tính ${plan.minutes} phút hôm nay.`
+      ? `Ôn ${plan.due.length} · Mới ${plan.fresh.length} hôm nay.`
       : "Đã xong lượt FSRS hôm nay. Đồng chí có thể ôn thẻ trong Học và làm hoặc học thêm từ mới.";
 
   const activeHoverTip = useMemo(() => {
     if (!hoveredDay) return "";
     const hit = week.find((d) => d.k === hoveredDay);
     if (!hit) return "";
-    return `${hit.label} · ${hit.words} lượt · ${hit.mins} phút`;
+    return `${hit.label} · ${hit.words} lượt`;
   }, [hoveredDay, week]);
 
   const currentPhoto = STUDY_PHOTOS[photoIdx];
-  const currentQuote = LEARNING_QUOTES[quoteIdx];
   const photoUrl = `${import.meta.env.BASE_URL}${currentPhoto.file}`;
 
   return (
@@ -267,33 +264,10 @@ export function Today({ privateAvailable = false, syncCode, openSettingsDefault 
               <header className="today-head almanac-head">
                 <h1 className="today-title almanac-title">Tiến độ học tập hôm nay</h1>
               </header>
-              <div
-                className="segmented goal-toggle almanac-toggle"
-                role="group"
-                aria-label="Chế độ mục tiêu"
-              >
-                <span
-                  className="seg-thumb"
-                  aria-hidden="true"
-                  style={{ transform: isTimeGoal ? "translateX(100%)" : "translateX(0%)" }}
-                />
-                <button
-                  type="button"
-                  className={!isTimeGoal ? "is-on" : ""}
-                  onClick={() => store.settings({ goalMode: "words" })}
-                  aria-pressed={!isTimeGoal}
-                >
-                  Số từ
-                </button>
-                <button
-                  type="button"
-                  className={isTimeGoal ? "is-on" : ""}
-                  onClick={() => store.settings({ goalMode: "time" })}
-                  aria-pressed={isTimeGoal}
-                >
-                  Thời gian
-                </button>
-              </div>
+              <figure className="almanac-fixed-motto" aria-label="Câu nói cố định của Bác Hồ">
+                <blockquote>{FIXED_MOTTO.text}</blockquote>
+                <figcaption>{FIXED_MOTTO.src}</figcaption>
+              </figure>
             </div>
 
             <div
@@ -335,12 +309,21 @@ export function Today({ privateAvailable = false, syncCode, openSettingsDefault 
             }}
           >
             <div className="almanac-quote-copy">
-              <blockquote className={`almanac-quote-text ${isLeaving ? "is-leaving" : ""}`}>
-                {currentQuote.text}
-              </blockquote>
-              <p className="almanac-quote-src">
-                Chủ tịch Hồ Chí Minh · {currentQuote.src}
-              </p>
+              {LEARNING_QUOTES.map((q, idx) => {
+                const isCurrent = idx === quoteIdx;
+                return (
+                  <div
+                    key={idx}
+                    className={`almanac-quote-slide ${isCurrent ? "is-active" : ""} ${isCurrent && isLeaving ? "is-leaving" : ""}`}
+                    aria-hidden={!isCurrent}
+                  >
+                    <blockquote className="almanac-quote-text">{q.text}</blockquote>
+                    <p className="almanac-quote-src">
+                      Chủ tịch Hồ Chí Minh · {q.src}
+                    </p>
+                  </div>
+                );
+              })}
             </div>
             <div className="almanac-scene-dots" role="group" aria-label="Chuyển ảnh học tập">
               {STUDY_PHOTOS.map((p, idx) => (
@@ -360,9 +343,9 @@ export function Today({ privateAvailable = false, syncCode, openSettingsDefault 
             <div className="almanac-tally-grid">
               <div>
                 <div className="goal-ring-row almanac-num-row">
-                  <b className="almanac-big-num">{isTimeGoal ? doneMinutes : doneWords}</b>
-                  <span className="almanac-den">/ {isTimeGoal ? settings.dailyMinutes : wordGoal}</span>
-                  <small className="almanac-unit">{isTimeGoal ? "phút hôm nay" : "lượt hôm nay"}</small>
+                  <b className="almanac-big-num">{doneWords}</b>
+                  <span className="almanac-den">/ {wordGoal}</span>
+                  <small className="almanac-unit">lượt hôm nay</small>
                 </div>
                 <div
                   className="almanac-stamp-grid"
@@ -445,10 +428,6 @@ export function Today({ privateAvailable = false, syncCode, openSettingsDefault 
               <dd>{summary.dueRemaining.toLocaleString()}</dd>
             </div>
             <div className="almanac-stat-item">
-              <dt>Thời gian hôm nay</dt>
-              <dd>{doneMinutes} phút</dd>
-            </div>
-            <div className="almanac-stat-item">
               <dt>Tổng đã học</dt>
               <dd>{learned.toLocaleString()}</dd>
             </div>
@@ -461,9 +440,7 @@ export function Today({ privateAvailable = false, syncCode, openSettingsDefault 
           <section className="panel streak-panel almanac-chart-sec" aria-label="Nhịp học 7 ngày">
             <div className="almanac-chart-head">
               <h2 className="panel-title">Nhịp học 7 ngày</h2>
-              <span className="almanac-chart-unit">
-                {isTimeGoal ? "Đơn vị: phút/ngày" : "Đơn vị: lượt/ngày"}
-              </span>
+              <span className="almanac-chart-unit">Đơn vị: lượt/ngày</span>
             </div>
             <div className="almanac-chart-tip-row">
               <span className={`almanac-chart-tip ${activeHoverTip ? "is-show" : ""}`} aria-live="polite">
@@ -479,7 +456,7 @@ export function Today({ privateAvailable = false, syncCode, openSettingsDefault 
                     key={d.k}
                     className={`almanac-heat-cell lv-${level} ${hoveredDay === d.k ? "is-focus" : ""}`}
                     tabIndex={0}
-                    title={`${d.k}: ${d.words} lượt · ${d.mins} phút`}
+                    title={`${d.k}: ${d.words} lượt`}
                     onMouseEnter={() => setHoveredDay(d.k)}
                     onFocus={() => setHoveredDay(d.k)}
                     onMouseLeave={() => setHoveredDay(null)}
@@ -492,6 +469,24 @@ export function Today({ privateAvailable = false, syncCode, openSettingsDefault 
               })}
             </ol>
           </section>
+
+          <details className="almanac-settings-drawer almanac-guide-drawer">
+            <summary className="almanac-settings-summary">
+              <span className="almanac-settings-title">
+                <HelpCircle size={18} aria-hidden="true" />
+                <span>Hướng dẫn sử dụng (4 bước)</span>
+              </span>
+              <ChevronDown size={18} className="almanac-settings-chev" aria-hidden="true" />
+            </summary>
+            <div className="almanac-settings-body">
+              <ol className="almanac-guide-list">
+                <li><strong>Mục tiêu mỗi ngày:</strong> hoàn thành lượt từ mới và từ đến hạn ngay trên trang Tiến độ (mặc định 10 từ mới/ngày, đổi được trong Cài đặt).</li>
+                <li><strong>Học theo lịch FSRS:</strong> bấm <em>Bắt đầu học &amp; ôn</em> để luyện 4 dạng (Nhìn từ, Nhìn tranh, Nghe, Đánh vần); ứng dụng tự hẹn ôn đúng lúc sắp quên.</li>
+                <li><strong>Tự luyện sâu ở Học và làm:</strong> nghe → gõ ẩn chữ → xem Nghĩa &amp; IPA → chọn Từ loại (1/3), Ngữ pháp (1/3), gõ tuần tự V1–V2–V3 và chỉnh nhịp nhớ 6 giờ – 30 ngày (bấm nút <em>Hướng dẫn</em> trong tab để xem từng vùng).</li>
+                <li><strong>Lưu offline &amp; đồng bộ:</strong> dữ liệu nằm ngay trên trình duyệt, không cần tài khoản; mở mục <em>Cài đặt học tập · Sao lưu &amp; Đồng bộ</em> bên dưới để xuất tệp JSON hoặc chuyển sang thiết bị khác.</li>
+              </ol>
+            </div>
+          </details>
 
           <details
             className="almanac-settings-drawer"

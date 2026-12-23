@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { WordRef } from "../atlas/types";
-import { buildPosQuiz, wordHasPos } from "./pos.ts";
+import { buildPosQuiz, wordHasPos, wordMatchesPosFilter } from "./pos.ts";
 
 function makeWord(id: string, pos: string[]): WordRef {
   return {
@@ -42,4 +42,16 @@ test("buildPosQuiz returns 3 distinct choices with exactly 1 matching answer and
 
 test("buildPosQuiz returns null when word has no POS metadata", () => {
   assert.equal(buildPosQuiz(makeWord("bare", [])), null);
+});
+
+test("wordMatchesPosFilter for v keeps only pure verbs and irregular verbs functioning as verbs without breaking buildPosQuiz", () => {
+  assert.equal(wordMatchesPosFilter(makeWord("arrive", ["v."]), "v"), true);
+  assert.equal(wordMatchesPosFilter(makeWord("cut", ["v.", "n."]), "v"), true);
+  assert.equal(wordMatchesPosFilter(makeWord("make", ["v.", "n."]), "v"), true);
+  assert.equal(wordMatchesPosFilter(makeWord("paint", ["n.", "v."]), "v"), false);
+  assert.equal(wordMatchesPosFilter(makeWord("present", ["adj.", "v.", "n."]), "v"), false);
+  assert.equal(wordMatchesPosFilter(makeWord("spring", ["n."]), "v"), false);
+  // True linguistic membership stays intact for quizzes so `v` is never used as a fake wrong choice for `paint`.
+  assert.equal(wordHasPos(makeWord("paint", ["n.", "v."]), "v"), true);
+  assert.equal(wordMatchesPosFilter(makeWord("paint", ["n.", "v."]), "n"), true);
 });

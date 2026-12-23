@@ -10,7 +10,11 @@ import {
   GRAMMAR_GROUP_OF,
   buildGrammarQuiz,
   classifyDailyGrammar,
+  drawBalancedGrammarSentence,
+  groupSentencesByGrammar,
   isGrammarCategoryId,
+  sanitizeGrammarDeck,
+  type GrammarDeckState,
 } from "./grammar.ts";
 
 test("detects core daily grammar patterns accurately without vague question bucket", () => {
@@ -98,4 +102,43 @@ test("GRAMMAR_DAILY_SAMPLES matches real daily sentences with native audio for a
     }
   }
   assert.equal(isGrammarCategoryId("not_a_grammar"), false);
+});
+
+test("balanced grammar deck visits all 17 categories once per cycle without back-to-back repeats across boundaries", () => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const daily = JSON.parse(
+    fs.readFileSync(path.resolve(here, "../../public/atlas/sentences-daily.json"), "utf8"),
+  ) as Record<string, [string, string]>;
+  const grouped = groupSentencesByGrammar(daily);
+  assert.equal(grouped.size, 17);
+  for (const cat of GRAMMAR_CATEGORIES) {
+    assert.ok((grouped.get(cat.id)?.length ?? 0) > 0, `Empty bucket for ${cat.id}`);
+  }
+
+  let seed = 42;
+  const rand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 0x100000000;
+  };
+  let deck: GrammarDeckState = sanitizeGrammarDeck({ bag: ["invalid", "relative", "relative"], last: "bad" });
+  assert.deepEqual(deck, { bag: ["relative"] });
+  deck = { bag: [] };
+
+  const cycle1: string[] = [];
+  for (let i = 0; i < 17; i += 1) {
+    const res = drawBalancedGrammarSentence(grouped, deck, rand);
+    cycle1.push(res.categoryId);
+    assert.equal(classifyDailyGrammar(res.item.en).id, res.categoryId);
+    deck = res.nextDeck;
+  }
+  assert.equal(new Set(cycle1).size, 17);
+
+  const cycle2: string[] = [];
+  for (let i = 0; i < 17; i += 1) {
+    const res = drawBalancedGrammarSentence(grouped, deck, rand);
+    cycle2.push(res.categoryId);
+    deck = res.nextDeck;
+  }
+  assert.equal(new Set(cycle2).size, 17);
+  assert.notEqual(cycle1[cycle1.length - 1], cycle2[0]);
 });

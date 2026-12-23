@@ -1,14 +1,24 @@
-import { ArrowRightLeft, BookMarked, BookOpen, Coffee, Eye, EyeOff, GraduationCap, Grid3x3, HelpCircle, Image as ImageIcon, ImageOff, Keyboard, List, Maximize2, Search, Shuffle, Volume2, X } from "lucide-react";
+import { ArrowRightLeft, BookMarked, BookOpen, Coffee, Eye, EyeOff, GraduationCap, Grid3x3, HelpCircle, Image as ImageIcon, ImageOff, Keyboard, List, Search, Shuffle, Volume2, X } from "lucide-react";
 import { clean, firstMismatchChar, promptCells, same, typingDelta } from "../lib/typing";
 import { cue } from "../lib/sound";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useAtlas, useEntry } from "../atlas/context";
+import { useAtlas } from "../atlas/context";
 import type { Atlas, WordRef } from "../atlas/types";
 import { play } from "../lib/audio";
-import { buildGrammarQuiz, classifyDailyGrammar, GRAMMAR_CATEGORIES } from "../lib/grammar";
+import {
+  buildGrammarQuiz,
+  classifyDailyGrammar,
+  drawBalancedGrammarSentence,
+  GRAMMAR_CATEGORIES,
+  groupSentencesByGrammar,
+  sanitizeGrammarDeck,
+  type GrammarCategoryId,
+  type GrammarDeckState,
+  type GrammarSentenceItem,
+} from "../lib/grammar";
 import { morphFrom } from "../lib/motion";
 import { lookupIrregularVerb, matchesVerbForm, primaryVerbForm, verbFormCandidates } from "../lib/irregularVerbs";
-import { ALL_POS_HINT, POS_DESCRIPTIONS, buildPosQuiz, wordHasPos, POS_FILTERS } from "../lib/pos";
+import { ALL_POS_HINT, POS_DESCRIPTIONS, buildPosQuiz, wordHasPos, wordMatchesPosFilter, POS_FILTERS } from "../lib/pos";
 import { go, openWord, type Route } from "../lib/router";
 import { hashSeed, shuffle, splitHighlight } from "../lib/text";
 import { useMountEffect } from "../lib/useMountEffect";
@@ -24,7 +34,6 @@ import {
 } from "../store/cardMemory";
 import { isMastered } from "../store/srs";
 import { missAtlasCard, passAtlasCard, setAtlasCardStage, store, useStore } from "../store/store";
-import { EntryView } from "../ui/EntryView";
 import { AtlasTour } from "../ui/AtlasTour";
 import { GrammarReference } from "../ui/GrammarReference";
 import { Illustration } from "../ui/Illustration";
@@ -92,7 +101,7 @@ function atlasHeadCopy(
     };
   }
   return {
-    title: `Từ điển ${atlas.count.toLocaleString()} từ IELTS`,
+    title: `Học và làm · ${atlas.count.toLocaleString()} từ IELTS`,
     lede: `${atlas.examples.toLocaleString()} câu ví dụ, phát âm Anh/Mỹ, phiên âm IPA và ${atlas.topics.length} chủ đề.`,
   };
 }
@@ -199,7 +208,6 @@ export function AtlasPage({
   const [hideCompleted, setHideCompleted] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [keepAliveIds, setKeepAliveIds] = useState<string[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [view, setViewState] = useState<View>(() =>
     route.view === "list" || route.view === "grid"
       ? route.view
@@ -246,6 +254,10 @@ export function AtlasPage({
   const sentences = useSentences(atlasSection === "vocab" ? studyMode : "word");
   const dailySentences = useSentences(atlasSection === "vocab" && studyMode !== "daily" ? "daily" : "word");
   const activeDailySentences = studyMode === "daily" ? sentences : dailySentences;
+  const groupedDailySentences = useMemo(
+    () => (activeDailySentences ? groupSentencesByGrammar(activeDailySentences) : null),
+    [activeDailySentences],
+  );
   const dailyGrammarIndex = useMemo(() => {
     if (!sentences || studyMode !== "daily") return null;
     const map = new Map<string, string>();
@@ -338,7 +350,7 @@ export function AtlasPage({
     for (const w of base) {
       if (ti >= 0 && w.topic !== ti) continue;
       if (selectedLevels.length > 0 && !selectedLevels.includes(atlas.cefr[w.cefr])) continue;
-      if (pos && !wordHasPos(w, pos)) continue;
+      if (pos && !wordMatchesPosFilter(w, pos)) continue;
       if (grammar) {
         if (!dailyGrammarIndex) continue;
         if (dailyGrammarIndex.get(w.id) !== grammar) continue;
@@ -403,15 +415,6 @@ export function AtlasPage({
     go({ page: "atlas", topic, level, pos, grammar, q: route.q, view: route.view, mode: studyMode === "word" ? undefined : studyMode, ...patch }, null, true);
 
   const handleSelectWord = (id: string, illoEl: HTMLElement | null) => {
-    const isWide = typeof window !== "undefined" && window.matchMedia("(min-width: 1080px)").matches;
-    if (isWide) {
-      if (selectedId === id) {
-        openWord(id);
-      } else {
-        setSelectedId(id);
-      }
-      return;
-    }
     if (illoEl) {
       morphFrom(illoEl, () => openWord(id));
     } else {
@@ -446,8 +449,7 @@ export function AtlasPage({
         hideArt={hideArt}
         studyMode={studyMode}
         sentences={sentences}
-        dailySentences={activeDailySentences}
-        selectedId={selectedId}
+        groupedDailySentences={groupedDailySentences}
         onSelectWord={handleSelectWord}
         onKeepCard={keepCardOpen}
         onDismissCard={dismissCardOpen}
@@ -467,8 +469,7 @@ export function AtlasPage({
         hideArt={hideArt}
         studyMode={studyMode}
         sentences={sentences}
-        dailySentences={activeDailySentences}
-        selectedId={selectedId}
+        groupedDailySentences={groupedDailySentences}
         onSelectWord={(id) => handleSelectWord(id, null)}
         onKeepCard={keepCardOpen}
         onDismissCard={dismissCardOpen}
@@ -512,8 +513,8 @@ export function AtlasPage({
             type="button"
             className="btn btn-ghost atlas-tour-btn"
             onClick={() => setTourOpen(true)}
-            aria-label="Hướng dẫn dùng Từ điển"
-            title="Hướng dẫn từng mục trong Từ điển"
+            aria-label="Hướng dẫn dùng Học và làm"
+            title="Hướng dẫn từng bước trong Học và làm"
           >
             <HelpCircle size={17} />
             <span>Hướng dẫn</span>
@@ -522,7 +523,7 @@ export function AtlasPage({
       </header>
 
 
-      <div className="study-mode-tabs" role="tablist" aria-label="Chế độ học trong Từ điển" data-tour="atlas-modes">
+      <div className="study-mode-tabs" role="tablist" aria-label="Chế độ học trong Học và làm" data-tour="atlas-modes">
         <button
           type="button"
           className={`study-mode-tab ${activeVocabTab === "word" ? "is-active" : ""}`}
@@ -773,72 +774,8 @@ export function AtlasPage({
 
       <div className="wb-shell">
         <div className="wb-main" data-tour="atlas-grid">{contentBody}</div>
-        {atlasSection === "vocab" && selectedId && (
-          <aside className="wb-pane" aria-label="Xem nhanh chi tiết từ">
-            <DockedWordPane
-              id={selectedId}
-              onOpenFull={() => openWord(selectedId)}
-              onClose={() => setSelectedId(null)}
-            />
-          </aside>
-        )}
       </div>
       {tourOpen && <AtlasTour onClose={() => setTourOpen(false)} />}
-    </div>
-  );
-}
-
-function DockedWordPane({
-  id,
-  onOpenFull,
-  onClose,
-}: {
-  id: string;
-  onOpenFull: () => void;
-  onClose: () => void;
-}) {
-  const atlas = useAtlas();
-  const { entry, error } = useEntry(id);
-  const ref = atlas.byId.get(id);
-
-  return (
-    <div>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-          marginBottom: 12,
-          paddingBottom: 10,
-          borderBottom: "1px solid var(--line)",
-        }}
-      >
-        <span className="muted">
-          {ref ? `Mục № ${String(ref.order + 1).padStart(4, "0")}` : "Chi tiết từ vựng"}
-        </span>
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <button type="button" className="btn btn-ghost" onClick={onOpenFull}>
-            <Maximize2 size={15} /> Mở cửa sổ lớn
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={onClose}
-            aria-label="Đóng xem nhanh"
-            title="Đóng xem nhanh"
-          >
-            <X size={16} />
-          </button>
-        </div>
-      </div>
-      {entry ? (
-        <EntryView key={entry.id} entry={entry} />
-      ) : error ? (
-        <p className="warn-text">{error}</p>
-      ) : (
-        <span className="spinner" />
-      )}
     </div>
   );
 }
@@ -1336,11 +1273,31 @@ function TypingFollowup({
   );
 }
 
+const GRAMMAR_DECK_KEY = "word-atlas:grammar-deck";
+
+function readGrammarDeck(): GrammarDeckState {
+  try {
+    const raw = localStorage.getItem(GRAMMAR_DECK_KEY);
+    return raw ? sanitizeGrammarDeck(JSON.parse(raw)) : { bag: [] };
+  } catch {
+    return { bag: [] };
+  }
+}
+
+function writeGrammarDeck(deck: GrammarDeckState): void {
+  try {
+    localStorage.setItem(GRAMMAR_DECK_KEY, JSON.stringify(deck));
+  } catch {
+    /* optional storage */
+  }
+}
+
 /** Shared inline-typing hook used identically by both `VirtualGrid` tiles and `VirtualList` rows. */
 function useInlineTyping({
   atlas,
   studyMode,
   sentences,
+  groupedDailySentences,
   atlasMemory,
   accent,
   onKeepCard,
@@ -1351,6 +1308,7 @@ function useInlineTyping({
   atlas: Atlas;
   studyMode: StudyMode;
   sentences: Record<string, [string, string]> | null;
+  groupedDailySentences: Map<GrammarCategoryId, GrammarSentenceItem[]> | null;
   atlasMemory: Record<string, CardMemory>;
   accent: "uk" | "us";
   onKeepCard: (id: string) => void;
@@ -1367,9 +1325,17 @@ function useInlineTyping({
   const [grammarWrong, setGrammarWrong] = useState<string[]>([]);
   const [grammarSkipped, setGrammarSkipped] = useState<boolean>(false);
   const [awaitingGrammarReview, setAwaitingGrammarReview] = useState<boolean>(false);
+  const [drawnGrammar, setDrawnGrammar] = useState<GrammarSentenceItem | null>(null);
   const [irregStage, setIrregStage] = useState<0 | 1 | 2>(0);
   const typingInputRef = useRef<HTMLInputElement>(null);
   const typingPromptRef = useRef<HTMLDivElement>(null);
+
+  const drawNextGrammar = () => {
+    if (!groupedDailySentences) return null;
+    const { item, nextDeck } = drawBalancedGrammarSentence(groupedDailySentences, readGrammarDeck());
+    writeGrammarDeck(nextDeck);
+    return item;
+  };
 
   const resetTypingState = () => {
     setTypedValue("");
@@ -1380,6 +1346,7 @@ function useInlineTyping({
     setGrammarWrong([]);
     setGrammarSkipped(false);
     setAwaitingGrammarReview(false);
+    setDrawnGrammar(null);
     setIrregStage(0);
   };
 
@@ -1401,6 +1368,9 @@ function useInlineTyping({
       if (typingId) onDismissCard(typingId);
       setTypingId(w.id);
       resetTypingState();
+      if (studyMode !== "daily" && groupedDailySentences) {
+        setDrawnGrammar(drawNextGrammar());
+      }
       onKeepCard(w.id);
       const audio = getStudyAudio(atlas, studyMode, w, sentences?.[w.id]?.[0] || "", accent);
       void play(audio.url, audio.text, audio.accent);
@@ -1451,6 +1421,9 @@ function useInlineTyping({
       }
       if (d.total > 0) void cue("key");
       setTypedValue(next);
+      if (studyMode !== "daily" && !drawnGrammar && groupedDailySentences) {
+        setDrawnGrammar(drawNextGrammar());
+      }
       setIsSuccess(true);
       setTypingError(null);
       setAnswerShown(false);
@@ -1532,6 +1505,7 @@ function useInlineTyping({
     grammarSkipped,
     setGrammarSkipped,
     awaitingGrammarReview,
+    drawnGrammar,
     irregStage,
     typingInputRef,
     typingPromptRef,
@@ -1546,28 +1520,6 @@ function useInlineTyping({
   };
 }
 
-function pickGrammarSentence(
-  wordId: string,
-  studyMode: StudyMode,
-  sentencePair: [string, string] | undefined,
-  dailySentences: Record<string, [string, string]> | null,
-  seed: number,
-): { en: string; vi: string } {
-  if (studyMode === "daily" && sentencePair?.[0]) {
-    return { en: sentencePair[0], vi: sentencePair[1] || "" };
-  }
-  if (!dailySentences) {
-    return { en: sentencePair?.[0] || "", vi: sentencePair?.[1] || "" };
-  }
-  const keys = Object.keys(dailySentences);
-  if (keys.length === 0) {
-    return { en: sentencePair?.[0] || "", vi: sentencePair?.[1] || "" };
-  }
-  const idx = (hashSeed(`${wordId}|${studyMode}|${seed}`) >>> 0) % keys.length;
-  const pair = dailySentences[keys[idx]];
-  return { en: pair?.[0] || "", vi: pair?.[1] || "" };
-}
-
 function VirtualGrid({
   items,
   cards,
@@ -1577,8 +1529,7 @@ function VirtualGrid({
   hideArt,
   studyMode,
   sentences,
-  dailySentences,
-  selectedId,
+  groupedDailySentences,
   onSelectWord,
   onKeepCard,
   onDismissCard,
@@ -1594,8 +1545,7 @@ function VirtualGrid({
   hideArt: boolean;
   studyMode: StudyMode;
   sentences: Record<string, [string, string]> | null;
-  dailySentences: Record<string, [string, string]> | null;
-  selectedId: string | null;
+  groupedDailySentences: Map<GrammarCategoryId, GrammarSentenceItem[]> | null;
   onSelectWord: (id: string, illoEl: HTMLElement | null) => void;
   onKeepCard: (id: string) => void;
   onDismissCard: (id: string) => void;
@@ -1621,7 +1571,6 @@ function VirtualGrid({
   const [peeking, setPeeking] = useState<Record<string, boolean>>({});
   const [peekingIpa, setPeekingIpa] = useState<Record<string, boolean>>({});
   const [peekingArt, setPeekingArt] = useState<Record<string, boolean>>({});
-  const [grammarSeed, setGrammarSeed] = useState(0);
   const timerRef = useRef<Record<string, number>>({});
   const timerIpaRef = useRef<Record<string, number>>({});
   const timerArtRef = useRef<Record<string, number>>({});
@@ -1638,6 +1587,7 @@ function VirtualGrid({
     grammarSkipped,
     setGrammarSkipped,
     awaitingGrammarReview,
+    drawnGrammar,
     irregStage,
     typingInputRef,
     typingPromptRef,
@@ -1651,6 +1601,7 @@ function VirtualGrid({
     atlas,
     studyMode,
     sentences,
+    groupedDailySentences,
     atlasMemory,
     accent,
     onKeepCard,
@@ -1658,11 +1609,6 @@ function VirtualGrid({
     onPassCard,
     onMissCard,
   });
-
-  const openTypingWithSeed = (w: WordRef, e: React.SyntheticEvent) => {
-    setGrammarSeed(Math.floor(Math.random() * 2 ** 31));
-    toggleTyping(w, e);
-  };
 
   /** Uncover one picture for a second, the same window the eye button uses for the word. */
   const peekArt = (w: WordRef, e: React.SyntheticEvent) => {
@@ -1759,7 +1705,6 @@ function VirtualGrid({
         const mem = atlasMemory[w.id];
         const isMemDone = !!mem && mem.due > now && !isTyping;
         const tileAudio = getStudyAudio(atlas, studyMode, w, sentenceEn, accent);
-        const isSelected = selectedId === w.id;
 
         let tileBody: React.ReactNode;
         if (isTyping) {
@@ -1894,25 +1839,22 @@ function VirtualGrid({
                   ))}
                 </div>
               )}
-              {isSuccess && (() => {
-                const gPrompt = pickGrammarSentence(w.id, studyMode, sentencePair, dailySentences, grammarSeed);
-                return (
-                  <TypingFollowup
-                    wordRef={w}
-                    studyMode={studyMode}
-                    target={target}
-                    grammarSentence={gPrompt.en}
-                    mem={mem}
-                    grammarSolved={grammarSolved}
-                    grammarWrong={grammarWrong}
-                    grammarSkipped={grammarSkipped}
-                    requireGrammar={awaitingGrammarReview}
-                    onPickGrammar={(choiceId, correctId) => pickGrammar(choiceId, correctId, w.id)}
-                    onSkipGrammar={() => setGrammarSkipped(true)}
-                    onCloseCard={() => closeTyping(w.id)}
-                  />
-                );
-              })()}
+              {isSuccess && (
+                <TypingFollowup
+                  wordRef={w}
+                  studyMode={studyMode}
+                  target={target}
+                  grammarSentence={studyMode === "daily" ? sentenceEn : (drawnGrammar?.en || sentenceEn)}
+                  mem={mem}
+                  grammarSolved={grammarSolved}
+                  grammarWrong={grammarWrong}
+                  grammarSkipped={grammarSkipped}
+                  requireGrammar={awaitingGrammarReview}
+                  onPickGrammar={(choiceId, correctId) => pickGrammar(choiceId, correctId, w.id)}
+                  onSkipGrammar={() => setGrammarSkipped(true)}
+                  onCloseCard={() => closeTyping(w.id)}
+                />
+              )}
               {!isSuccess && (
                 <input
                   ref={typingInputRef}
@@ -1983,9 +1925,9 @@ function VirtualGrid({
                     className={`tile-peek-btn tile-typing-btn ${isTyping ? "is-typing-on" : ""}`}
                     role="button"
                     tabIndex={0}
-                    onClick={(e) => openTypingWithSeed(w, e)}
+                    onClick={(e) => toggleTyping(w, e)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") openTypingWithSeed(w, e);
+                      if (e.key === "Enter") toggleTyping(w, e);
                     }}
                     title={isTyping ? "Tắt luyện gõ" : "Luyện gõ câu này (Đánh chữ lại)"}
                     aria-label="Luyện gõ câu này"
@@ -2059,9 +2001,9 @@ function VirtualGrid({
                   className={`tile-peek-btn tile-typing-btn ${isTyping ? "is-typing-on" : ""}`}
                   role="button"
                   tabIndex={0}
-                  onClick={(e) => openTypingWithSeed(w, e)}
+                  onClick={(e) => toggleTyping(w, e)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") openTypingWithSeed(w, e);
+                    if (e.key === "Enter") toggleTyping(w, e);
                   }}
                   title={isTyping ? "Tắt luyện gõ" : "Luyện gõ từ này (Đánh chữ lại)"}
                   aria-label="Luyện gõ từ này"
@@ -2095,8 +2037,7 @@ function VirtualGrid({
             role="button"
             tabIndex={0}
             data-sentences-ready={isSentence && !sentences ? "0" : "1"}
-            aria-current={isSelected ? "true" : undefined}
-            className={`tile ${st} ${isMemDone ? "is-mem-done" : ""} ${isPeeking ? "is-peeking-card" : ""} ${isTyping ? "is-typing-card" : ""} ${isTyping && isSuccess ? "is-done-card" : ""} ${isSelected ? "is-selected" : ""}`}
+            className={`tile ${st} ${isMemDone ? "is-mem-done" : ""} ${isPeeking ? "is-peeking-card" : ""} ${isTyping ? "is-typing-card" : ""} ${isTyping && isSuccess ? "is-done-card" : ""}`}
             style={{
               transform: `translate(${c * (cell + gap)}px, ${r * rowH}px)`,
               width: cell,
@@ -2150,8 +2091,7 @@ function VirtualList({
   hideArt,
   studyMode,
   sentences,
-  dailySentences,
-  selectedId,
+  groupedDailySentences,
   onSelectWord,
   onKeepCard,
   onDismissCard,
@@ -2167,8 +2107,7 @@ function VirtualList({
   hideArt: boolean;
   studyMode: StudyMode;
   sentences: Record<string, [string, string]> | null;
-  dailySentences: Record<string, [string, string]> | null;
-  selectedId: string | null;
+  groupedDailySentences: Map<GrammarCategoryId, GrammarSentenceItem[]> | null;
   onSelectWord: (id: string) => void;
   onKeepCard: (id: string) => void;
   onDismissCard: (id: string) => void;
@@ -2186,7 +2125,6 @@ function VirtualList({
   const [peeking, setPeeking] = useState<Record<string, boolean>>({});
   const [peekingIpa, setPeekingIpa] = useState<Record<string, boolean>>({});
   const [peekingArt, setPeekingArt] = useState<Record<string, boolean>>({});
-  const [grammarSeed, setGrammarSeed] = useState(0);
   const timerRef = useRef<Record<string, number>>({});
   const timerIpaRef = useRef<Record<string, number>>({});
   const timerArtRef = useRef<Record<string, number>>({});
@@ -2203,6 +2141,7 @@ function VirtualList({
     grammarSkipped,
     setGrammarSkipped,
     awaitingGrammarReview,
+    drawnGrammar,
     irregStage,
     typingInputRef,
     typingPromptRef,
@@ -2216,6 +2155,7 @@ function VirtualList({
     atlas,
     studyMode,
     sentences,
+    groupedDailySentences,
     atlasMemory,
     accent,
     onKeepCard,
@@ -2223,11 +2163,6 @@ function VirtualList({
     onPassCard,
     onMissCard,
   });
-
-  const openTypingWithSeed = (w: WordRef, e: React.SyntheticEvent) => {
-    setGrammarSeed(Math.floor(Math.random() * 2 ** 31));
-    toggleTyping(w, e);
-  };
 
   /** Uncover one picture for a second, the same window the eye button uses for the word. */
   const peekArt = (w: WordRef, e: React.SyntheticEvent) => {
@@ -2316,7 +2251,6 @@ function VirtualList({
         const mem = atlasMemory[w.id];
         const isMemDone = !!mem && mem.due > now && !isTyping;
         const rowAudio = getStudyAudio(atlas, studyMode, w, sentenceEn, accent);
-        const isSelected = selectedId === w.id;
 
         let rowBody: React.ReactNode;
         if (isTyping) {
@@ -2436,27 +2370,24 @@ function VirtualList({
                   aria-label="Gõ từ để luyện tập"
                 />
               )}
-              {isSuccess && (() => {
-                const gPrompt = pickGrammarSentence(w.id, studyMode, sentencePair, dailySentences, grammarSeed);
-                return (
-                  <div className="row-typing-followup" onClick={(e) => e.stopPropagation()}>
-                    <TypingFollowup
-                      wordRef={w}
-                      studyMode={studyMode}
-                      target={target}
-                      grammarSentence={gPrompt.en}
-                      mem={mem}
-                      grammarSolved={grammarSolved}
-                      grammarWrong={grammarWrong}
-                      grammarSkipped={grammarSkipped}
-                      requireGrammar={awaitingGrammarReview}
-                      onPickGrammar={(choiceId, correctId) => pickGrammar(choiceId, correctId, w.id)}
-                      onSkipGrammar={() => setGrammarSkipped(true)}
-                      onCloseCard={() => closeTyping(w.id)}
-                    />
-                  </div>
-                );
-              })()}
+              {isSuccess && (
+                <div className="row-typing-followup" onClick={(e) => e.stopPropagation()}>
+                  <TypingFollowup
+                    wordRef={w}
+                    studyMode={studyMode}
+                    target={target}
+                    grammarSentence={studyMode === "daily" ? sentenceEn : (drawnGrammar?.en || sentenceEn)}
+                    mem={mem}
+                    grammarSolved={grammarSolved}
+                    grammarWrong={grammarWrong}
+                    grammarSkipped={grammarSkipped}
+                    requireGrammar={awaitingGrammarReview}
+                    onPickGrammar={(choiceId, correctId) => pickGrammar(choiceId, correctId, w.id)}
+                    onSkipGrammar={() => setGrammarSkipped(true)}
+                    onCloseCard={() => closeTyping(w.id)}
+                  />
+                </div>
+              )}
             </div>
           );
         } else if (isSentence) {
@@ -2511,8 +2442,7 @@ function VirtualList({
           <div
             key={w.id}
             data-sentences-ready={isSentence && !sentences ? "0" : "1"}
-            aria-current={isSelected ? "true" : undefined}
-            className={`row ${isMemDone ? "is-mem-done" : ""} ${isPeeking ? "is-peeking-row" : ""} ${isTyping ? "is-typing-row" : ""} ${isTyping && isSuccess ? "is-done-row" : ""} ${isSelected ? "is-selected" : ""}`}
+            className={`row ${isMemDone ? "is-mem-done" : ""} ${isPeeking ? "is-peeking-row" : ""} ${isTyping ? "is-typing-row" : ""} ${isTyping && isSuccess ? "is-done-row" : ""}`}
             style={{ transform: `translateY(${(a + i) * rowH}px)` }}
             onClick={() => {
               if (isTyping) {
@@ -2569,7 +2499,7 @@ function VirtualList({
                   className={`row-peek-btn row-typing-btn ${isTyping ? "is-typing-on" : ""}`}
                   role="button"
                   tabIndex={0}
-                  onClick={(e) => openTypingWithSeed(w, e)}
+                  onClick={(e) => toggleTyping(w, e)}
                   title={
                     isTyping
                       ? "Tắt luyện gõ"

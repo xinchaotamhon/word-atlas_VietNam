@@ -80,8 +80,8 @@ async function run(browser, { width, height, view, mode, query }, checks) {
   if (query) params.set("q", query);
   if (view) params.set("view", view);
   await page.goto(`${url}/#/atlas?${params.toString()}`, { waitUntil: "domcontentloaded", timeout: 120_000 });
-  await page.waitForSelector(`${CARD}, .onboard`, { timeout: 90_000 });
-  if (await page.locator(".onboard").count()) await page.locator(".onboard .btn-xl").click();
+  await page.waitForSelector(`${CARD}, .onboard-tour`, { timeout: 90_000 });
+  if (await page.locator(".onboard-tour").count()) await page.locator(".onboard-tour .tour-skip").click();
   await page.waitForSelector(CARD, { timeout: 90_000 });
   await page.waitForSelector('.tile[data-sentences-ready="1"], .row[data-sentences-ready="1"]', { timeout: 90_000 });
   await page.locator('[aria-label^="Luyện gõ"]').first().click();
@@ -279,15 +279,28 @@ try {
   const navErrors = [];
   navPage.on("pageerror", (e) => navErrors.push(e.message));
   await navPage.goto(`${url}/#/atlas?mode=daily`, { waitUntil: "domcontentloaded", timeout: 120_000 });
-  await navPage.waitForSelector(`${CARD}, .onboard`, { timeout: 90_000 });
-  if (await navPage.locator(".onboard").count()) await navPage.locator(".onboard .btn-xl").click();
+  await navPage.waitForSelector(`${CARD}, .onboard-tour`, { timeout: 90_000 });
+  if (await navPage.locator(".onboard-tour").count()) await navPage.locator(".onboard-tour .tour-skip").click();
   await navPage.waitForSelector('[aria-label="Chủ đề"] .chip-btn', { timeout: 30_000 });
   await navPage.locator('[aria-label="Chủ đề"] .chip-btn').nth(1).click();
   await navPage.waitForTimeout(200);
   check("mode=daily persists after topic change", navPage.url().includes("mode=daily"), navPage.url());
-  await navPage.locator('[aria-label="Từ loại"] .chip-btn').nth(1).click();
+  // Verify POS chip renamed to "Động từ thường + BQT (V)" and excludes dual regular verbs like "paint" while keeping pure verbs ("arrive") and irregular verbs ("cut")
+  await navPage.locator('[aria-label="Chủ đề"] .chip-btn').first().click();
+  await navPage.waitForTimeout(150);
+  await navPage.locator('[aria-label="Từ loại"] .chip-btn', { hasText: "Động từ thường + BQT (V)" }).click();
   await navPage.waitForTimeout(200);
-  check("POS filter appends pos=v and keeps mode=daily", navPage.url().includes("pos=v") && navPage.url().includes("mode=daily"), navPage.url());
+  const verbUrl = navPage.url();
+  const verbCountText = ((await navPage.locator(".result-count").first().textContent()) || "").trim();
+  const verbNum = parseInt(verbCountText.replace(/[^0-9]/g, ""), 10);
+  check("POS filter uses Động từ thường + BQT (V) and narrows to pure + irregular verbs", verbUrl.includes("pos=v") && verbUrl.includes("mode=daily") && verbNum === 943, `${verbUrl} | ${verbCountText}`);
+  // Clicking a card at 1280px opens modal WordSheet directly (no right-hand .wb-pane sidebar)
+  await navPage.locator(".tile").first().click();
+  await navPage.waitForSelector(".sheet .headword", { timeout: 10_000 });
+  const sidebarCount = await navPage.locator(".wb-pane").count();
+  await navPage.keyboard.press("Escape");
+  await navPage.waitForTimeout(150);
+  check("Clicking a card at 1280px opens WordSheet modal directly without sidebar", sidebarCount === 0, `wbPane=${sidebarCount}`);
   await navPage.locator('[aria-label="Từ loại"] .chip-btn').first().click();
   await navPage.locator('[aria-label="Chủ đề"] .chip-btn').first().click();
   await navPage.locator('[aria-label="Ngữ pháp"] .chip-btn').nth(1).click();
@@ -469,15 +482,60 @@ try {
     JSON.stringify(shellAudit),
   );
 
-  await navPage.locator('.goal-toggle button', { hasText: "Thời gian" }).click();
-  await navPage.waitForTimeout(350);
-  const ringTimeBefore = ((await navPage.locator(".goal-ring-row small").first().textContent()) || "").trim();
-  await navPage.reload({ waitUntil: "domcontentloaded", timeout: 60_000 });
-  await navPage.waitForSelector(".goal-ring-row", { timeout: 30_000 });
-  const ringTimeAfter = ((await navPage.locator(".goal-ring-row small").first().textContent()) || "").trim();
-  check("Dual goal mode (Thời gian) updates ring and persists across reload", ringTimeBefore.includes("phút") && ringTimeAfter.includes("phút"), `${ringTimeBefore} -> ${ringTimeAfter}`);
-  await navPage.locator('.goal-toggle button', { hasText: "Số từ" }).click();
-  await navPage.waitForTimeout(550);
+  // Verify fixed Uncle Ho motto under heading, no time toggle/stat, and zero vertical jump in rotating quote band
+  const todayCleanCheck = await navPage.evaluate(() => {
+    const motto = (document.querySelector(".almanac-fixed-motto")?.textContent || "").trim();
+    const timeToggle = document.querySelectorAll(".goal-toggle").length;
+    const statsText = (document.querySelector(".almanac-stats-band")?.textContent || "");
+    const band = document.querySelector(".almanac-quote-band");
+    const slides = [...document.querySelectorAll(".almanac-quote-slide")];
+    const heights = [];
+    if (band && slides.length >= 2) {
+      for (const idx of [0, 7, 12]) { // medium, longest, shortest quotes
+        slides.forEach((s, i) => s.classList.toggle("is-active", i === idx));
+        heights.push(Math.round(band.getBoundingClientRect().height));
+      }
+      slides.forEach((s, i) => s.classList.toggle("is-active", i === 0));
+    }
+    const maxDelta = heights.length ? Math.max(...heights) - Math.min(...heights) : 999;
+    return {
+      hasMotto: motto.includes("10 chữ") && motto.includes("300 chữ") && motto.includes("kha khá"),
+      timeToggle,
+      hasTimeStat: statsText.includes("Thời gian hôm nay"),
+      statCount: document.querySelectorAll(".almanac-stat-item").length,
+      heights,
+      maxDelta,
+    };
+  });
+  check(
+    "Today tab removes time mode/stat, shows fixed Uncle Ho motto, and locks quote band height",
+    todayCleanCheck.hasMotto &&
+    todayCleanCheck.timeToggle === 0 &&
+    !todayCleanCheck.hasTimeStat &&
+    todayCleanCheck.statCount === 5 &&
+    todayCleanCheck.maxDelta <= 1,
+    JSON.stringify(todayCleanCheck),
+  );
+
+  // Verify brand-new user sees focus spotlight overview tour with NO level selection screen
+  const freshCtx = await newIsolatedContext(browser, { width: 1280, height: 900 });
+  const freshPage = await freshCtx.newPage();
+  await freshPage.goto(`${url}/#/`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await freshPage.waitForSelector(".onboard-tour[role='dialog']", { timeout: 30_000 });
+  const onboardCheck = await freshPage.evaluate(() => ({
+    step: document.querySelector(".onboard-tour .tour-step-count")?.textContent?.trim() || "",
+    hasSpot: Boolean(document.querySelector(".onboard-tour .tour-spotlight")),
+    hasLevelField: (document.body.textContent || "").includes("Trình độ xuất phát"),
+  }));
+  await freshPage.locator(".onboard-tour .tour-skip").click();
+  await freshPage.waitForTimeout(150);
+  const onboardClosed = (await freshPage.locator(".onboard-tour").count()) === 0;
+  await freshCtx.close();
+  check(
+    "New user gets focus overview tour with zero level-selection step",
+    onboardCheck.step === "Bước 1/7" && onboardCheck.hasSpot && !onboardCheck.hasLevelField && onboardClosed,
+    JSON.stringify({ ...onboardCheck, onboardClosed }),
+  );
 
   // Seed deterministic learned FSRS word (`visit`) after goal-toggle flush completes, then reload before #/practice
   await navPage.evaluate(() => {
@@ -828,8 +886,8 @@ try {
   const ambErrors = [];
   ambPage.on("pageerror", (e) => ambErrors.push(e.message));
   await ambPage.goto(`${url}/#/`, { waitUntil: "domcontentloaded", timeout: 60_000 });
-  await ambPage.waitForSelector(".amb-btn, .onboard", { timeout: 30_000 });
-  if (await ambPage.locator(".onboard").count()) await ambPage.locator(".onboard .btn-xl").click();
+  await ambPage.waitForSelector(".amb-btn, .onboard-tour", { timeout: 30_000 });
+  if (await ambPage.locator(".onboard-tour").count()) await ambPage.locator(".onboard-tour .tour-skip").click();
   await ambPage.locator(".amb-btn").click();
   await ambPage.waitForSelector('.amb-tabs [role="tab"]', { timeout: 10_000 });
   await ambPage.locator('.amb-tabs [role="tab"]').nth(1).click();

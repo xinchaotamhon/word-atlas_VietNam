@@ -3675,7 +3675,7 @@ code {
 
 @media (min-width: 760px) {
   .stat-strip {
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(4, 1fr);
   }
 
   .stat-strip>div:last-child {
