@@ -84,7 +84,7 @@ async function run(browser, { width, height, view, mode, query }, checks) {
   if (await page.locator(".onboard-tour").count()) await page.locator(".onboard-tour .tour-skip").click();
   await page.waitForSelector(CARD, { timeout: 90_000 });
   await page.waitForSelector('.tile[data-sentences-ready="1"], .row[data-sentences-ready="1"]', { timeout: 90_000 });
-  await page.locator('[aria-label^="Luyện gõ"]').first().click();
+  await page.locator(".tile-typing-btn, .row-typing-btn").first().click();
   await page.waitForSelector(".tile-typing-header, .row-typing-hint", { timeout: 30_000 });
   await page.waitForTimeout(200);
   await checks(page, pageErrors);
@@ -285,15 +285,15 @@ try {
   await navPage.locator('[aria-label="Chủ đề"] .chip-btn').nth(1).click();
   await navPage.waitForTimeout(200);
   check("mode=daily persists after topic change", navPage.url().includes("mode=daily"), navPage.url());
-  // Verify POS chip renamed to "Động từ thường + BQT (V)" and excludes dual regular verbs like "paint" while keeping pure verbs ("arrive") and irregular verbs ("cut")
+  // Verify POS chip "Động từ (V)" uses primary POS (1,353 primary verbs), excluding noun homographs like "wind" & "paint"
   await navPage.locator('[aria-label="Chủ đề"] .chip-btn').first().click();
   await navPage.waitForTimeout(150);
-  await navPage.locator('[aria-label="Từ loại"] .chip-btn', { hasText: "Động từ thường + BQT (V)" }).click();
+  await navPage.locator('[aria-label="Từ loại"] .chip-btn', { hasText: "Động từ (V)" }).click();
   await navPage.waitForTimeout(200);
   const verbUrl = navPage.url();
   const verbCountText = ((await navPage.locator(".result-count").first().textContent()) || "").trim();
   const verbNum = parseInt(verbCountText.replace(/[^0-9]/g, ""), 10);
-  check("POS filter uses Động từ thường + BQT (V) and narrows to pure + irregular verbs", verbUrl.includes("pos=v") && verbUrl.includes("mode=daily") && verbNum === 943, `${verbUrl} | ${verbCountText}`);
+  check("POS filter Động từ (V) narrows strictly to 1,353 primary verbs", verbUrl.includes("pos=v") && verbUrl.includes("mode=daily") && verbNum === 1353, `${verbUrl} | ${verbCountText}`);
   // Clicking a card at 1280px opens modal WordSheet directly (no right-hand .wb-pane sidebar)
   await navPage.locator(".tile").first().click();
   await navPage.waitForSelector(".sheet .headword", { timeout: 10_000 });
@@ -320,7 +320,9 @@ try {
   const staysDimmed = await navPage.locator(".tile.is-mem-done").count();
   check("Frequency bar 0..7 updates card schedule and keeps card dimmed inline", afterBarLabel?.includes("7 ngày") && staysDimmed >= 1, `${afterBarLabel} / dimmed=${staysDimmed}`);
 
-  await navPage.locator('[aria-label^="Luyện gõ"]').first().click();
+  const studyBtnBefore = ((await navPage.locator(".tile-typing-btn").first().textContent()) || "").trim();
+  check("Learned card displays Ôn tập button instead of keyboard icon", studyBtnBefore === "Ôn tập", `label=${studyBtnBefore}`);
+  await navPage.locator(".tile-typing-btn").first().click();
   await navPage.waitForSelector("input.tile-typing-input", { timeout: 10_000 });
   // Type valid prefix "lib", then wrong single char 'x' -> must wipe input to "" immediately (miss 1..3)
   for (let m = 1; m <= 3; m += 1) {
@@ -349,7 +351,7 @@ try {
   // while reviewing an already-learned card REQUIRES picking the right grammar before advancing stage
   await navPage.goto(`${url}/#/atlas?mode=daily&q=${encodeURIComponent(SENTENCE_WORD)}`, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 30_000 });
-  await navPage.locator('[aria-label^="Luyện gõ"]').first().click();
+  await navPage.locator(".tile-typing-btn").first().click();
   await navPage.waitForSelector("input.tile-typing-input", { timeout: 10_000 });
   await navPage.locator("input.tile-typing-input").first().fill(SENTENCE);
   await navPage.waitForTimeout(200);
@@ -370,7 +372,7 @@ try {
   // Close and immediately review the completed daily card again -> Bỏ qua hidden and stage gated until grammar passes
   await navPage.locator(".tile-grammar-box .tile-mem-close").first().click();
   await navPage.waitForTimeout(150);
-  await navPage.locator('[aria-label^="Luyện gõ"]').first().click();
+  await navPage.locator(".tile-typing-btn").first().click();
   await navPage.waitForSelector("input.tile-typing-input", { timeout: 10_000 });
   await navPage.locator("input.tile-typing-input").first().fill(SENTENCE);
   await navPage.waitForSelector(".tile-grammar-btn", { timeout: 10_000 });
@@ -416,8 +418,8 @@ try {
   await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 30_000 });
   await navPage.waitForSelector('.chip-btn', { timeout: 15_000 });
   await navPage.locator(".chip-btn", { hasText: "Đến hạn ôn" }).click();
-  await navPage.waitForSelector('[aria-label^="Luyện gõ"]', { timeout: 10_000 });
-  await navPage.locator('[aria-label^="Luyện gõ"]').first().click();
+  await navPage.waitForSelector(".tile-typing-btn", { timeout: 10_000 });
+  await navPage.locator(".tile-typing-btn").first().click();
   await navPage.waitForSelector("input.tile-typing-input", { timeout: 10_000 });
   await navPage.locator("input.tile-typing-input").first().fill(SENTENCE);
   await navPage.waitForSelector(".tile-grammar-btn", { timeout: 10_000 });
@@ -629,12 +631,48 @@ try {
     `rows=${totalIrregRows}, swamHits=${filteredSwamCount}, masked=${maskedCount}->${maskedAfterReveal}, sheet=${sheetWordText}`,
   );
 
+  // Verify word-mode card button shows "Học" before learning, plays daily sentence audio (ex), and noun homograph "wind" does NOT prompt V1-V2-V3
+  await navPage.goto(`${url}/#/atlas?q=wind`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 60_000 });
+  const windFreshLabel = ((await navPage.locator(".tile-typing-btn").first().textContent()) || "").trim();
+  const windPeekAudioKind = await navPage.locator(".tile-peek-audio-btn").first().getAttribute("data-audio-kind");
+  const windPeekAudioUrl = await navPage.locator(".tile-peek-audio-btn").first().getAttribute("data-audio-url");
+  await navPage.locator(".tile-typing-btn").first().click();
+  await navPage.waitForSelector("input.tile-typing-input", { timeout: 15_000 });
+  const windTypingAudioKind = await navPage.locator(".tile-typing-audio-btn").first().getAttribute("data-audio-kind");
+  const windIrregSteps = await navPage.locator(".tile-irreg-steps").count();
+  await navPage.locator("input.tile-typing-input").first().fill("wind");
+  await navPage.waitForTimeout(250);
+  const windDoneCount = await navPage.locator(".tile-typing-done").count();
+  const windIrregSummary = await navPage.locator(".tile-irreg-summary").count();
+  const windPosLabels = await navPage.locator(".tile-pos-choice").allTextContents();
+  await navPage.locator(".tile-pos-choice", { hasText: "Danh từ" }).click();
+  await navPage.waitForTimeout(120);
+  const windPosOk = ((await navPage.locator(".tile-pos-ok").first().textContent()) || "").trim();
+  await navPage.locator(".tile-typing-close").first().click();
+  await navPage.waitForTimeout(150);
+  const windAfterLabel = ((await navPage.locator(".tile-typing-btn").first().textContent()) || "").trim();
+  check(
+    "Word card uses Học/Ôn tập labels, daily sentence audio (ex), and wind (n. Gió) never forces V1-V2-V3",
+    windFreshLabel === "Học" &&
+    windAfterLabel === "Ôn tập" &&
+    windPeekAudioKind === "ex" &&
+    Boolean(windPeekAudioUrl?.includes("/audio/ex/wind.mp3")) &&
+    windTypingAudioKind === "ex" &&
+    windIrregSteps === 0 &&
+    windDoneCount === 1 &&
+    windIrregSummary === 0 &&
+    windPosLabels.includes("Danh từ") &&
+    windPosOk.includes("Danh từ"),
+    JSON.stringify({ windFreshLabel, windAfterLabel, windPeekAudioKind, windPeekAudioUrl, windTypingAudioKind, windIrregSteps, windDoneCount, windIrregSummary, windPosLabels, windPosOk }),
+  );
+
   // Verify outer POS badges are hidden, irregular verbs require sequential V1 -> V2 -> V3 before passing,
   // IPA is clearly legible, and optional POS quiz omits the redundant "Bỏ qua" button.
   await navPage.goto(`${url}/#/atlas?q=swim`, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 60_000 });
   const outerPosCount = await navPage.locator(".tile-pos-badges, .row-pos-badges").count();
-  await navPage.locator('[aria-label^="Luyện gõ"]').first().click();
+  await navPage.locator(".tile-typing-btn").first().click();
   await navPage.waitForSelector("input.tile-typing-input", { timeout: 15_000 });
   await navPage.locator("input.tile-typing-input").first().fill("swim");
   await navPage.waitForTimeout(200);
@@ -700,7 +738,7 @@ try {
   // Verify multi-row virtual grid typing card never stretches to full .vgrid height
   await navPage.goto(`${url}/#/atlas?q=gr`, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 60_000 });
-  await navPage.locator(".tile").nth(1).locator('[aria-label^="Luyện gõ"]').click();
+  await navPage.locator(".tile").nth(1).locator(".tile-typing-btn").click();
   await navPage.waitForSelector(".tile.is-typing-card", { timeout: 15_000 });
   await navPage.waitForTimeout(250);
   const gridOpen = await navPage.evaluate(() => {
@@ -742,7 +780,7 @@ try {
   await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 60_000 });
   await navPage.evaluate(() => window.scrollTo(0, 0));
   await navPage.waitForTimeout(150);
-  await navPage.locator(".tile").nth(1).locator('[aria-label^="Luyện gõ"]').click();
+  await navPage.locator(".tile").nth(1).locator(".tile-typing-btn").click();
   await navPage.waitForSelector(".tile.is-typing-card", { timeout: 15_000 });
   await navPage.waitForTimeout(250);
   const fullOpen = await navPage.evaluate(() => {

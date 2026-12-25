@@ -112,9 +112,9 @@ const FRAME_DETAILS: Record<
     example: "I go to the library early because I need a quiet place to focus.",
   },
   time_clause: {
-    formula: "When / While / Before / After / Until + S + V, S + V.",
+    formula: "When / While / As soon as / Before / After / Until + S + V, S + V.",
     usageVi: "Sắp xếp trình tự thời gian giữa hai hành động rõ ràng.",
-    promptEn: "Connect two events in time using when, while, before, after, or until.",
+    promptEn: "Connect two events in time using when, while, as soon as, before, after, or until.",
     promptVi: "Nối hai hành động theo mốc thời gian đầy đủ 2 vế câu.",
     starter: "When I arrived at ..., I ...",
     example: "When I arrived at the library, I checked out two novels immediately.",

@@ -35,7 +35,7 @@ export const GRAMMAR_CATEGORIES: readonly GrammarCategory[] = [
   { id: "conditional", label: "Câu điều kiện", hint: "Dùng if / unless / supposing để nêu giả thiết và kết quả." },
   { id: "concession", label: "Nhượng bộ / Tương phản", hint: "Dùng although / though / despite / whereas để nối hai vế trái ngược." },
   { id: "cause_purpose", label: "Nguyên nhân / Kết quả", hint: "Dùng because / since / so that / so...that nêu lý do, mục đích hay kết quả." },
-  { id: "time_clause", label: "Mệnh đề thời gian", hint: "Dùng when / while / before / after / until + S + V nối hai mốc hành động." },
+  { id: "time_clause", label: "Mệnh đề thời gian", hint: "Dùng when / while / as soon as / before / after / until / since + S + V nối hai mốc hành động." },
   { id: "relative", label: "Mệnh đề quan hệ", hint: "Dùng who / which / whose / where / that bổ nghĩa cho danh từ đứng trước." },
   { id: "there_be", label: "Cấu trúc There is/are", hint: "Dùng There is / are / was / were giới thiệu sự tồn tại ở một nơi." },
   { id: "passive", label: "Câu bị động", hint: "Cấu trúc be + phân từ II (V3/V-ed) nhấn mạnh đối tượng chịu tác động." },
@@ -180,13 +180,13 @@ const PAST_PARTICIPLE_LIST =
   "been gone done made seen taken given written spoken known found built bought caught taught thought brought kept left sent spent lost won met paid read said told had broken chosen driven eaten fallen forgotten frozen hidden ridden risen shaken shown shrunk sung sunk swum thrown worn torn born sworn woken stolen";
 
 const NON_PASSIVE_ADJ = new Set(
-  "red tired excited happy sad cold warm open closed interested surprised worried bored scared ready hungry angry late early dark quiet full empty clean dirty wet dry good bad married crowded pleased fried boiled baked roasted cooked grilled".split(
+  "red tired excited happy sad cold warm open closed interested surprised worried bored scared ready hungry angry late early dark quiet full empty clean dirty wet dry good bad married crowded pleased fried boiled baked roasted cooked grilled delighted shocked prepared disappointed related terrified amazed renowned exhausted confused embarrassed frightened relaxed satisfied stressed thrilled annoyed amused ashamed convinced determined devoted experienced gifted motivated qualified reserved retired skilled talented upset gone".split(
     " ",
   ),
 );
 
 const NON_CONTINUOUS_ING = new Set(
-  "nothing something everything anything morning evening ceiling building wedding spring ring king thing wing string bring sing during".split(
+  "nothing something everything anything morning evening ceiling building wedding spring ring king thing wing string bring sing during tiring frightening willing unwilling boring interesting exciting amazing surprising confusing annoying worrying disappointing relaxing satisfying shocking challenging demanding promising encouraging missing exhausting refreshing comforting entertaining fascinating inspiring charming stunning outstanding overwhelming welcoming inviting engaging rewarding fulfilling frustrating depressing embarrassing terrifying soothing calming uplifting convincing compelling striking appealing tempting deceiving misleading".split(
     " ",
   ),
 );
@@ -306,14 +306,26 @@ export function classifyDailyGrammar(sentence: string): GrammarCategory {
     ),
   );
   const contMatch = t.match(
-    /\b(?:am|is|are|was|were|'m|'re|'s)\s+(?:not\s+|always\s+|still\s+|just\s+|now\s+)?([a-z]+ing)\b/i,
+    /\b(?:(?:am|is|are|was|were)|(?:i'm|you're|we're|they're|he's|she's|it's|that's|there's|who's|what's))\s+(?:not\s+|always\s+|still\s+|just\s+|now\s+)?([a-z]+ing)\b/i,
   );
+  const hasTemporalSinceClause =
+    !/^\s*since\b/i.test(t) &&
+    /\bsince\s+(?:I|you|he|she|it|we|they|(?:the|a|an|my|our|their|his|her)\s+[a-z]+)\s+[a-z']+/i.test(t);
+  const hasTemporalSincePhrase =
+    !/^\s*since\b/i.test(t) &&
+    /\bsince\s+(?:\d{4}|yesterday|then|childhood|last\s+\w+|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december|\d+\s+(?:days|weeks|months|years)\s+ago)\b/i.test(
+      t,
+    );
   const hasPronounSubjTimeClause =
     /\b(?:when|while|as soon as|until|before|after)\s+(?:I|you|he|she|it|we|they)\s+[a-z']+/i.test(t) ||
     /\b(?:when|while|as soon as)\s+(?:the|a|an|my|our|their|his|her)\s+[a-z]+\s+[a-z]+/i.test(t) ||
     /^(?:When|While|As soon as|Until|Before|After)\s+(?:the|a|an|my|our|their|his|her)\s+[a-z]+\s+(?:is|are|was|were|had|has|[a-z]{2,}ed|[a-z]+s)\b/i.test(
       t,
-    );
+    ) ||
+    hasTemporalSinceClause;
+
+  const hasCausalSince =
+    /\bsince\b/i.test(t) && !hasTemporalSinceClause && !hasTemporalSincePhrase;
 
   if (t.endsWith("?")) {
     id = classifyQuestionGrammar(t);
@@ -322,7 +334,8 @@ export function classifyDailyGrammar(sentence: string): GrammarCategory {
   } else if (/\b(?:although|even though|though|despite|in spite of|whereas)\b/i.test(t)) {
     id = "concession";
   } else if (
-    /\b(?:because|since|so that|in order to|therefore|as a result)\b/i.test(t) ||
+    /\b(?:because|so that|in order to|therefore|as a result)\b/i.test(t) ||
+    hasCausalSince ||
     /\bso\s+[a-z]+\s+that\b/i.test(t) ||
     /\bsuch\s+(?:a|an)?\s*[a-z]+\s+[a-z]+\s+that\b/i.test(t)
   ) {
@@ -361,7 +374,7 @@ export function classifyDailyGrammar(sentence: string): GrammarCategory {
   ) {
     id = "future_modal";
   } else if (
-    /\b(?:more|less)\s+[a-z]+\s+than\b|\b[a-z]{2,}er\s+than\b|\bthe\s+(?:most|least|best|worst|biggest|smallest|fastest|slowest|tallest|shortest|longest|oldest|youngest|newest|cheapest|nearest|closest|highest|lowest|warmest|coldest|hottest|darkest|brightest|cleanest|heaviest|lightest|strongest|weakest|earliest|latest|hardest|easiest|happiest|saddest|richest|poorest|loudest|quietest|widest|narrowest|deepest|[a-z]{3,}iest)\b|\bas\s+(?!soon\s+as\b|well\s+as\b|far\s+as\b|much\s+as\b|long\s+as\b)[a-z]+\s+as\b/i.test(
+    /\b(?:more|less)\s+[a-z]+\s+than\b|\b(?!rather\b|other\b|whether\b|either\b|neither\b|mother\b|father\b|brother\b|sister\b|water\b|paper\b|letter\b|order\b|number\b)[a-z]{2,}er\s+than\b|\bthe\s+(?:most|least|best|worst|biggest|smallest|fastest|slowest|tallest|shortest|longest|oldest|youngest|newest|cheapest|nearest|closest|highest|lowest|warmest|coldest|hottest|darkest|brightest|cleanest|heaviest|lightest|strongest|weakest|earliest|latest|hardest|easiest|happiest|saddest|richest|poorest|loudest|quietest|widest|narrowest|deepest|[a-z]{3,}iest)\b|\bas\s+(?!soon\s+as\b|well\s+as\b|far\s+as\b|much\s+as\b|long\s+as\b)[a-z]+\s+as\b/i.test(
       t,
     )
   ) {

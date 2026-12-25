@@ -2075,6 +2075,13 @@ body::before {
   background: var(--sky-soft);
   border: 1.5px solid var(--sky);
   padding: 2px 7px;
+  cursor: pointer;
+}
+
+.page.atlas .tile-typing-btn,
+.page.atlas .row-typing-btn {
+  border-radius: 0;
+  border-width: 1.5px;
 }
 
 .page.atlas .tile-done-zh {

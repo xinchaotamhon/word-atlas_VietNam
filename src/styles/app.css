@@ -5063,15 +5063,38 @@ a:hover .mark-needle,
    Inline Card Typing Practice (Word Atlas)
    ========================================================================== */
 
-/* Keyboard Action Buttons */
+/* Study / Review Action Buttons ("Học" / "Ôn tập") */
 .tile-typing-btn {
-  color: var(--ink-2);
+  width: auto;
+  min-width: 34px;
+  height: 22px;
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+  color: var(--terra);
+  border-color: var(--terra);
+  background: color-mix(in oklab, var(--terra) 10%, var(--paper));
+}
+
+.tile-typing-btn.is-review-btn {
+  color: var(--sage-ink, var(--sage));
+  border-color: var(--sage);
+  background: var(--sage-soft, color-mix(in oklab, var(--sage) 12%, var(--paper)));
 }
 
 .tile-typing-btn:hover {
-  color: var(--terra);
+  color: #fff;
   border-color: var(--terra);
-  background: color-mix(in oklab, var(--terra) 16%, transparent);
+  background: var(--terra);
+}
+
+.tile-typing-btn.is-review-btn:hover {
+  color: #fff;
+  border-color: var(--sage);
+  background: var(--sage);
 }
 
 .tile-typing-btn.is-typing-on {
@@ -5082,13 +5105,35 @@ a:hover .mark-needle,
 }
 
 .row-typing-btn {
-  color: var(--ink-2);
+  width: auto;
+  min-width: 44px;
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--terra);
+  border-color: var(--terra);
+  background: color-mix(in oklab, var(--terra) 10%, var(--paper));
+}
+
+.row-typing-btn.is-review-btn {
+  color: var(--sage-ink, var(--sage));
+  border-color: var(--sage);
+  background: var(--sage-soft, color-mix(in oklab, var(--sage) 12%, var(--paper)));
 }
 
 .row-typing-btn:hover {
-  color: var(--terra);
+  color: #fff;
   border-color: var(--terra);
-  background: color-mix(in oklab, var(--terra) 16%, transparent);
+  background: var(--terra);
+}
+
+.row-typing-btn.is-review-btn:hover {
+  color: #fff;
+  border-color: var(--sage);
+  background: var(--sage);
 }
 
 .row-typing-btn.is-typing-on {

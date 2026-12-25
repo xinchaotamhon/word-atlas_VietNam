@@ -4,9 +4,9 @@ import { lookupIrregularVerb } from "./irregularVerbs";
 export const ALL_POS_HINT = "Hiện tất cả từ loại.";
 
 export const POS_DESCRIPTIONS: Record<string, string> = {
-  v: "Động từ thường + bất quy tắc (V): chỉ gồm động từ bất quy tắc và các từ chỉ mang từ loại động từ (go, arrive, remember…).",
-  n: "Danh từ: chỉ người, sự vật, địa điểm hoặc ý niệm (book, city, idea).",
-  adj: "Tính từ: miêu tả tính chất, đặc điểm của danh từ (clear, warm, quiet).",
+  v: "Động từ (thường & bất quy tắc): các từ có nghĩa chính trên thẻ là hành động hoặc trạng thái (go, look, arrive, cut…).",
+  n: "Danh từ: các từ có nghĩa chính trên thẻ chỉ người, sự vật, địa điểm hoặc ý niệm (book, wind, city, idea).",
+  adj: "Tính từ: các từ có nghĩa chính trên thẻ miêu tả tính chất, đặc điểm (clear, warm, quiet, awake).",
   adv: "Trạng từ: bổ nghĩa cho động từ, tính từ hoặc cả câu (quickly, very, often).",
   prep: "Giới từ: nối danh từ để chỉ nơi chốn, thời gian, hướng (in, on, through).",
   conj: "Liên từ: nối từ, cụm từ hoặc mệnh đề (and, but, because, although).",
@@ -15,7 +15,7 @@ export const POS_DESCRIPTIONS: Record<string, string> = {
 };
 
 export const POS_FILTERS: readonly [string, string][] = [
-  ["v", "Động từ thường + BQT (V)"],
+  ["v", "Động từ (V)"],
   ["n", "Danh từ (N)"],
   ["adj", "Tính từ (Adj)"],
   ["adv", "Trạng từ (Adv)"],
@@ -39,22 +39,33 @@ function extractPosCodes(pos: readonly string[] | undefined): string[] {
   return out;
 }
 
-/** Check whether a word entry truly possesses a given POS tag (used by quizzes so dual-POS words never turn real tags into distractors). */
+/** Return the primary POS bucket (`pos[0]`, aligned with the card's illustration, meaning, and daily sentence). */
+export function primaryPosCode(w: WordRef): string | null {
+  const codes = extractPosCodes(w.pos);
+  if (codes.length === 0) return null;
+  return PRIMARY_POS.has(codes[0]) ? codes[0] : "other";
+}
+
+/** Whether a card's primary meaning and usage is a verb (excluding noun/adj homographs like `wind` = gió or `spring` = mùa xuân). */
+export function isPrimaryVerb(w: WordRef): boolean {
+  return primaryPosCode(w) === "v";
+}
+
+/** Look up V1–V2–V3 irregular forms ONLY when the card itself represents a primary verb sense. */
+export function lookupCardIrregularVerb(w: WordRef) {
+  return isPrimaryVerb(w) ? lookupIrregularVerb(w.word) : undefined;
+}
+
+/** Check whether a word entry truly possesses a given POS tag (used by quizzes so secondary tags never become fake distractors). */
 export function wordHasPos(w: WordRef, filter: string): boolean {
   const codes = extractPosCodes(w.pos);
   if (filter === "other") return codes.some((c) => !PRIMARY_POS.has(c));
   return codes.includes(filter);
 }
 
-/** Check whether a word entry matches a selected POS filter chip (for `v`, keeps only pure verbs and irregular verbs that function as verbs). */
+/** Check whether a word entry belongs to a selected POS filter chip by its primary POS (`pos[0]`). */
 export function wordMatchesPosFilter(w: WordRef, filter: string): boolean {
-  if (filter === "v") {
-    const codes = extractPosCodes(w.pos);
-    const isPureVerb = codes.length === 1 && codes[0] === "v";
-    const isIrregularVerb = codes.includes("v") && Boolean(lookupIrregularVerb(w.word));
-    return isPureVerb || isIrregularVerb;
-  }
-  return wordHasPos(w, filter);
+  return primaryPosCode(w) === filter;
 }
 
 function stablePosHash(s: string): number {
@@ -65,14 +76,15 @@ function stablePosHash(s: string): number {
   return h >>> 0;
 }
 
-/** Build a deterministic 3-choice POS quiz for one word: 1 matching answer + 2 distractors. */
+/** Build a deterministic 3-choice POS quiz anchored to the card's primary POS + 2 non-matching distractors. */
 export function buildPosQuiz(
   w: WordRef,
 ): { answerCode: string; choices: readonly [string, string][] } | null {
-  const matching = POS_FILTERS.filter(([code]) => wordHasPos(w, code));
-  if (matching.length === 0) return null;
+  const primary = primaryPosCode(w);
+  if (!primary) return null;
+  const answer = POS_FILTERS.find(([code]) => code === primary);
+  if (!answer) return null;
   const seed = stablePosHash(w.id || w.word);
-  const answer = matching[seed % matching.length];
   const nonMatching = POS_FILTERS.filter(([code]) => !wordHasPos(w, code));
   if (nonMatching.length < 2) {
     return { answerCode: answer[0], choices: [answer] };

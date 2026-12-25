@@ -41,7 +41,7 @@ export function Onboarding() {
         id: "atlas-card",
         selector: '[data-tour="atlas-grid"] .tile, [data-tour="atlas-grid"] .row',
         title: "Thẻ luyện phản xạ",
-        body: "Nghe bằng biểu tượng loa, hé lộ 1 giây bằng con mắt, hoặc bấm bàn phím để gõ ẩn chữ → chọn Từ loại → Ngữ pháp ngẫu nhiên 17 dạng → V1–V2–V3.",
+        body: "Bấm «Học» hoặc «Ôn tập» để nghe câu hằng ngày rồi đoán & gõ ẩn chữ → chọn Từ loại → Ngữ pháp ngẫu nhiên 17 dạng → V1–V2–V3 (có loa nghe câu & con mắt hé lộ 1 giây).",
       },
       {
         id: "search",

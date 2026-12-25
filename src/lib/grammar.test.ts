@@ -50,6 +50,23 @@ test("detects core daily grammar patterns accurately without vague question buck
   assert.equal(classifyDailyGrammar("The total cost includes breakfast and a bus ticket.").id, "present_simple");
   assert.equal(classifyDailyGrammar("The gift set comprises soap, lotion, and a towel.").id, "present_simple");
   assert.equal(classifyDailyGrammar("The owner of the bakery greets us every morning.").id, "present_simple");
+  // Regression checks: as soon as time clause, temporal since, possessive 's + -ing, stative -ing/-ed adjectives, rather than
+  const asSoonAs = classifyDailyGrammar("His phony smile disappeared as soon as we left.");
+  assert.equal(asSoonAs.id, "time_clause");
+  assert.equal(asSoonAs.hint.includes("as soon as"), true);
+  assert.equal(classifyDailyGrammar("I have lived in this neighbourhood since childhood.").id, "perfect");
+  assert.equal(classifyDailyGrammar("Life feels quieter since we moved to the countryside.").id, "time_clause");
+  assert.equal(classifyDailyGrammar("My cooking has improved since I started practising daily.").id, "time_clause");
+  assert.equal(classifyDailyGrammar("Since it was raining, we stayed inside.").id, "cause_purpose");
+  assert.equal(classifyDailyGrammar("I found the museum's opening hours on its website.").id, "past_simple");
+  assert.equal(classifyDailyGrammar("The manager asked her deputy to lead today's meeting.").id, "past_simple");
+  assert.equal(classifyDailyGrammar("Leaving your car here violates the building's parking rules.").id, "present_simple");
+  assert.equal(classifyDailyGrammar("The climb was tiring; nevertheless, we enjoyed the view.").id, "past_simple");
+  assert.equal(classifyDailyGrammar("I'm willing to help you move this weekend.").id, "present_simple");
+  assert.equal(classifyDailyGrammar("Lina was delighted to find her missing bracelet.").id, "past_simple");
+  assert.equal(classifyDailyGrammar("I was shocked to find water flooding the kitchen.").id, "past_simple");
+  assert.equal(classifyDailyGrammar("The film's predictable ending made us laugh rather than cry.").id, "past_simple");
+  assert.equal(classifyDailyGrammar("Our art teacher encourages creativity rather than strict conformity.").id, "present_simple");
 });
 
 test("buildGrammarQuiz defaults to 3 distinct options including the answer", () => {
@@ -141,4 +158,37 @@ test("balanced grammar deck visits all 17 categories once per cycle without back
   }
   assert.equal(new Set(cycle2).size, 17);
   assert.notEqual(cycle1[cycle1.length - 1], cycle2[0]);
+});
+
+test("full-corpus invariant: zero temporal-since, possessive-'s-ing, or rather-than false positives across all 7,298 daily sentences", () => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const daily = JSON.parse(
+    fs.readFileSync(path.resolve(here, "../../public/atlas/sentences-daily.json"), "utf8"),
+  ) as Record<string, [string, string]>;
+
+  const failures: string[] = [];
+  for (const [id, pair] of Object.entries(daily)) {
+    const en = pair?.[0] || "";
+    if (!en) continue;
+    const cat = classifyDailyGrammar(en).id;
+    if (
+      cat === "cause_purpose" &&
+      /\bsince\b/i.test(en) &&
+      !/^\s*since\b/i.test(en) &&
+      !/\b(?:because|so that|in order to|therefore|as a result)\b/i.test(en)
+    ) {
+      failures.push(`temporal-since->cause_purpose: ${id}: ${en}`);
+    }
+    if (
+      cat === "continuous" &&
+      /[a-z]'s\s+[a-z]+ing\b/i.test(en) &&
+      !/\b(?:he|she|it|that|there|who|what)'s\s+/i.test(en)
+    ) {
+      failures.push(`possessive-'s->continuous: ${id}: ${en}`);
+    }
+    if (cat === "comparative" && /\b(?:rather|other)\s+than\b/i.test(en)) {
+      failures.push(`rather/other-than->comparative: ${id}: ${en}`);
+    }
+  }
+  assert.deepEqual(failures, []);
 });
