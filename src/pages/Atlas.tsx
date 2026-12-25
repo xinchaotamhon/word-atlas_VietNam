@@ -161,9 +161,13 @@ function getStudyAudio(
   sentenceEn: string,
   dailySentenceEn: string,
   accent: "uk" | "us",
+  preferWord = false,
 ): { url: string | null; text: string; accent: "uk" | "us"; kind: "ex" | "ex2" | "word" } {
   if (studyMode === "ielts") {
     return { url: atlas.audio(w, "ex2"), text: sentenceEn || w.word, accent: "uk", kind: "ex2" };
+  }
+  if (studyMode === "word" && preferWord) {
+    return { url: atlas.audio(w, accent), text: w.word, accent, kind: "word" };
   }
   const dailyUrl = atlas.audio(w, "ex");
   if (dailyUrl) {
@@ -1483,6 +1487,7 @@ function useInlineTyping({
         sentences?.[w.id]?.[0] || "",
         dailySentences?.[w.id]?.[0] || "",
         accent,
+        true,
       );
       void play(audio.url, audio.text, audio.accent);
       if (requiresGrammarOnReview(studyMode, atlasMemory[w.id])) {
@@ -1779,6 +1784,15 @@ function VirtualGrid({
         const isMemDone = !!mem && mem.due > now && !isTyping;
         const studyLabel = studyActionLabel(mem);
         const tileAudio = getStudyAudio(atlas, studyMode, w, sentenceEn, dailySentenceEn, accent);
+        const tileTypingAudio = getStudyAudio(
+          atlas,
+          studyMode,
+          w,
+          sentenceEn,
+          dailySentenceEn,
+          accent,
+          isSuccess,
+        );
 
         let tileBody: React.ReactNode;
         if (isTyping) {
@@ -1793,27 +1807,39 @@ function VirtualGrid({
               <div className="tile-typing-header">
                 <span
                   className="tile-typing-hint"
-                  title={isSentence ? "Nghe lại âm thanh câu để tự gõ" : "Nghe câu hằng ngày để đoán từ"}
+                  title={
+                    isSentence
+                      ? "Nghe lại âm thanh câu để tự gõ"
+                      : isSuccess
+                        ? "Nghe phát âm của từ vựng này"
+                        : "Nghe câu hằng ngày để đoán từ"
+                  }
                 >
                   <span
                     className="tile-typing-audio-btn"
                     role="button"
                     tabIndex={0}
-                    data-audio-kind={tileAudio.kind}
-                    data-audio-url={tileAudio.url ?? ""}
+                    data-audio-kind={tileTypingAudio.kind}
+                    data-audio-url={tileTypingAudio.url ?? ""}
                     onClick={(e) => {
                       e.stopPropagation();
-                      void play(tileAudio.url, tileAudio.text, tileAudio.accent);
+                      void play(tileTypingAudio.url, tileTypingAudio.text, tileTypingAudio.accent);
                       typingInputRef.current?.focus();
                     }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         e.stopPropagation();
-                        void play(tileAudio.url, tileAudio.text, tileAudio.accent);
+                        void play(tileTypingAudio.url, tileTypingAudio.text, tileTypingAudio.accent);
                         typingInputRef.current?.focus();
                       }
                     }}
-                    aria-label={isSentence ? "Nghe lại âm thanh câu" : "Nghe câu hằng ngày để đoán từ"}
+                    aria-label={
+                      isSentence
+                        ? "Nghe lại âm thanh câu"
+                        : isSuccess
+                          ? "Nghe phát âm của từ vựng này"
+                          : "Nghe câu hằng ngày để đoán từ"
+                    }
                   >
                     <Volume2 size={12} /> <span>Nghe</span>
                   </span>
@@ -2351,6 +2377,15 @@ function VirtualList({
         const isMemDone = !!mem && mem.due > now && !isTyping;
         const studyLabel = studyActionLabel(mem);
         const rowAudio = getStudyAudio(atlas, studyMode, w, sentenceEn, dailySentenceEn, accent);
+        const rowTypingAudio = getStudyAudio(
+          atlas,
+          studyMode,
+          w,
+          sentenceEn,
+          dailySentenceEn,
+          accent,
+          isSuccess,
+        );
 
         let rowBody: React.ReactNode;
         if (isTyping) {
@@ -2364,27 +2399,39 @@ function VirtualList({
             >
               <div
                 className="row-typing-hint"
-                title={isSentence ? "Nghe lại âm thanh câu để tự gõ" : "Nghe câu hằng ngày để đoán từ"}
+                title={
+                  isSentence
+                    ? "Nghe lại âm thanh câu để tự gõ"
+                    : isSuccess
+                      ? "Nghe phát âm của từ vựng này"
+                      : "Nghe câu hằng ngày để đoán từ"
+                }
               >
                 <span
                   className="row-typing-audio-btn"
                   role="button"
                   tabIndex={0}
-                  data-audio-kind={rowAudio.kind}
-                  data-audio-url={rowAudio.url ?? ""}
+                  data-audio-kind={rowTypingAudio.kind}
+                  data-audio-url={rowTypingAudio.url ?? ""}
                   onClick={(e) => {
                     e.stopPropagation();
-                    void play(rowAudio.url, rowAudio.text, rowAudio.accent);
+                    void play(rowTypingAudio.url, rowTypingAudio.text, rowTypingAudio.accent);
                     typingInputRef.current?.focus();
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.stopPropagation();
-                      void play(rowAudio.url, rowAudio.text, rowAudio.accent);
+                      void play(rowTypingAudio.url, rowTypingAudio.text, rowTypingAudio.accent);
                       typingInputRef.current?.focus();
                     }
                   }}
-                  aria-label={isSentence ? "Nghe lại âm thanh câu" : "Nghe câu hằng ngày để đoán từ"}
+                  aria-label={
+                    isSentence
+                      ? "Nghe lại âm thanh câu"
+                      : isSuccess
+                        ? "Nghe phát âm của từ vựng này"
+                        : "Nghe câu hằng ngày để đoán từ"
+                  }
                 >
                   <Volume2 size={13} /> <span>Nghe lại</span>
                 </span>

@@ -644,6 +644,8 @@ try {
   await navPage.locator("input.tile-typing-input").first().fill("wind");
   await navPage.waitForTimeout(250);
   const windDoneCount = await navPage.locator(".tile-typing-done").count();
+  const windDoneAudioKind = await navPage.locator(".tile-typing-audio-btn").first().getAttribute("data-audio-kind");
+  const windDoneAudioUrl = await navPage.locator(".tile-typing-audio-btn").first().getAttribute("data-audio-url");
   const windIrregSummary = await navPage.locator(".tile-irreg-summary").count();
   const windPosLabels = await navPage.locator(".tile-pos-choice").allTextContents();
   await navPage.locator(".tile-pos-choice", { hasText: "Danh từ" }).click();
@@ -653,18 +655,20 @@ try {
   await navPage.waitForTimeout(150);
   const windAfterLabel = ((await navPage.locator(".tile-typing-btn").first().textContent()) || "").trim();
   check(
-    "Word card uses Học/Ôn tập labels, daily sentence audio (ex), and wind (n. Gió) never forces V1-V2-V3",
+    "Word card uses Học/Ôn tập labels, daily sentence audio (ex) while guessing then word audio on complete, and wind (n. Gió) never forces V1-V2-V3",
     windFreshLabel === "Học" &&
     windAfterLabel === "Ôn tập" &&
     windPeekAudioKind === "ex" &&
     Boolean(windPeekAudioUrl?.includes("/audio/ex/wind.mp3")) &&
     windTypingAudioKind === "ex" &&
+    windDoneAudioKind === "word" &&
+    Boolean(windDoneAudioUrl && /\/audio\/(?:uk|us)\/wind\.mp3/.test(windDoneAudioUrl)) &&
     windIrregSteps === 0 &&
     windDoneCount === 1 &&
     windIrregSummary === 0 &&
     windPosLabels.includes("Danh từ") &&
     windPosOk.includes("Danh từ"),
-    JSON.stringify({ windFreshLabel, windAfterLabel, windPeekAudioKind, windPeekAudioUrl, windTypingAudioKind, windIrregSteps, windDoneCount, windIrregSummary, windPosLabels, windPosOk }),
+    JSON.stringify({ windFreshLabel, windAfterLabel, windPeekAudioKind, windPeekAudioUrl, windTypingAudioKind, windDoneAudioKind, windDoneAudioUrl, windIrregSteps, windDoneCount, windIrregSummary, windPosLabels, windPosOk }),
   );
 
   // Verify outer POS badges are hidden, irregular verbs require sequential V1 -> V2 -> V3 before passing,
