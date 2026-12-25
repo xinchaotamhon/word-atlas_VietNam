@@ -30,8 +30,8 @@ const ALL_TOUR_STEPS: readonly AtlasTourStep[] = [
   {
     id: "card",
     selector: '[data-tour="atlas-grid"] .tile, [data-tour="atlas-grid"] .row',
-    title: "Nghe câu → Gõ từ → Quiz → V1–V2–V3",
-    body: "Bấm «Học» (hoặc «Ôn tập» với thẻ đã học) để nghe câu hằng ngày và tự đoán gõ ẩn chữ; bấm loa để nghe câu không lộ chữ hoặc con mắt để xem 1 giây. Gõ đúng sẽ hiện Nghĩa + IPA (chạm IPA để nghe riêng từ), chọn Từ loại 1/3, Ngữ pháp 1/3, và gõ V1 → V2 → V3 với động từ bất quy tắc.",
+    title: "Nghe → Gõ → Quiz → V1–V2–V3",
+    body: "Bấm «Học» (hoặc «Ôn tập» với thẻ đã học) để nghe phát âm và gõ ẩn chữ; bấm loa để nghe không lộ chữ hoặc con mắt để xem 1 giây. Gõ đúng sẽ hiện Nghĩa + IPA, chọn Từ loại 1/3, Ngữ pháp 1/3, và gõ V1 → V2 → V3 với động từ bất quy tắc.",
   },
   {
     id: "memory",

@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAtlas } from "../atlas/context";
 import type { Atlas, WordRef } from "../atlas/types";
 import { play } from "../lib/audio";
+import { resolveStudyAudio, type StudyMode } from "../lib/studyAudio";
 import {
   buildGrammarQuiz,
   classifyDailyGrammar,
@@ -62,7 +63,6 @@ function readView(): View {
 }
 
 
-type StudyMode = "word" | "daily" | "ielts";
 type AtlasSection = "vocab" | "grammar" | "irregular";
 
 function resolveAtlasSection(view: string | undefined): AtlasSection {
@@ -152,28 +152,6 @@ function highlightHeadword(sentence: string, word: string): React.ReactNode {
       {parts[2]}
     </>
   );
-}
-
-function getStudyAudio(
-  atlas: Atlas,
-  studyMode: StudyMode,
-  w: WordRef,
-  sentenceEn: string,
-  dailySentenceEn: string,
-  accent: "uk" | "us",
-  preferWord = false,
-): { url: string | null; text: string; accent: "uk" | "us"; kind: "ex" | "ex2" | "word" } {
-  if (studyMode === "ielts") {
-    return { url: atlas.audio(w, "ex2"), text: sentenceEn || w.word, accent: "uk", kind: "ex2" };
-  }
-  if (studyMode === "word" && preferWord) {
-    return { url: atlas.audio(w, accent), text: w.word, accent, kind: "word" };
-  }
-  const dailyUrl = atlas.audio(w, "ex");
-  if (dailyUrl) {
-    return { url: dailyUrl, text: dailySentenceEn || sentenceEn || w.word, accent: "uk", kind: "ex" };
-  }
-  return { url: atlas.audio(w, accent), text: w.word, accent, kind: "word" };
 }
 
 function studyActionLabel(mem: CardMemory | undefined): "Học" | "Ôn tập" {
@@ -463,7 +441,6 @@ export function AtlasPage({
         hideArt={hideArt}
         studyMode={studyMode}
         sentences={sentences}
-        dailySentences={activeDailySentences}
         groupedDailySentences={groupedDailySentences}
         onSelectWord={handleSelectWord}
         onKeepCard={keepCardOpen}
@@ -484,7 +461,6 @@ export function AtlasPage({
         hideArt={hideArt}
         studyMode={studyMode}
         sentences={sentences}
-        dailySentences={activeDailySentences}
         groupedDailySentences={groupedDailySentences}
         onSelectWord={(id) => handleSelectWord(id, null)}
         onKeepCard={keepCardOpen}
@@ -1340,7 +1316,6 @@ function useInlineTyping({
   atlas,
   studyMode,
   sentences,
-  dailySentences,
   groupedDailySentences,
   atlasMemory,
   accent,
@@ -1352,7 +1327,6 @@ function useInlineTyping({
   atlas: Atlas;
   studyMode: StudyMode;
   sentences: Record<string, [string, string]> | null;
-  dailySentences: Record<string, [string, string]> | null;
   groupedDailySentences: Map<GrammarCategoryId, GrammarSentenceItem[]> | null;
   atlasMemory: Record<string, CardMemory>;
   accent: "uk" | "us";
@@ -1417,12 +1391,11 @@ function useInlineTyping({
         setDrawnGrammar(drawNextGrammar());
       }
       onKeepCard(w.id);
-      const audio = getStudyAudio(
+      const audio = resolveStudyAudio(
         atlas,
         studyMode,
         w,
         sentences?.[w.id]?.[0] || "",
-        dailySentences?.[w.id]?.[0] || "",
         accent,
       );
       void play(audio.url, audio.text, audio.accent);
@@ -1480,14 +1453,12 @@ function useInlineTyping({
       setTypingError(null);
       setAnswerShown(false);
       void cue("correct");
-      const audio = getStudyAudio(
+      const audio = resolveStudyAudio(
         atlas,
         studyMode,
         w,
         sentences?.[w.id]?.[0] || "",
-        dailySentences?.[w.id]?.[0] || "",
         accent,
-        true,
       );
       void play(audio.url, audio.text, audio.accent);
       if (requiresGrammarOnReview(studyMode, atlasMemory[w.id])) {
@@ -1589,7 +1560,6 @@ function VirtualGrid({
   hideArt,
   studyMode,
   sentences,
-  dailySentences,
   groupedDailySentences,
   onSelectWord,
   onKeepCard,
@@ -1606,7 +1576,6 @@ function VirtualGrid({
   hideArt: boolean;
   studyMode: StudyMode;
   sentences: Record<string, [string, string]> | null;
-  dailySentences: Record<string, [string, string]> | null;
   groupedDailySentences: Map<GrammarCategoryId, GrammarSentenceItem[]> | null;
   onSelectWord: (id: string, illoEl: HTMLElement | null) => void;
   onKeepCard: (id: string) => void;
@@ -1663,7 +1632,6 @@ function VirtualGrid({
     atlas,
     studyMode,
     sentences,
-    dailySentences,
     groupedDailySentences,
     atlasMemory,
     accent,
@@ -1696,12 +1664,11 @@ function VirtualGrid({
       window.clearTimeout(timerRef.current[id]);
     }
     setPeeking((prev) => ({ ...prev, [id]: true }));
-    const audio = getStudyAudio(
+    const audio = resolveStudyAudio(
       atlas,
       studyMode,
       w,
       sentences?.[w.id]?.[0] || "",
-      dailySentences?.[w.id]?.[0] || "",
       accent,
     );
     void play(audio.url, audio.text, audio.accent);
@@ -1722,12 +1689,11 @@ function VirtualGrid({
       window.clearTimeout(timerIpaRef.current[id]);
     }
     setPeekingIpa((prev) => ({ ...prev, [id]: true }));
-    const audio = getStudyAudio(
+    const audio = resolveStudyAudio(
       atlas,
       studyMode,
       w,
       sentences?.[w.id]?.[0] || "",
-      dailySentences?.[w.id]?.[0] || "",
       accent,
     );
     void play(audio.url, audio.text, audio.accent);
@@ -1773,7 +1739,6 @@ function VirtualGrid({
         const sentencePair = sentences?.[w.id];
         const sentenceEn = sentencePair?.[0] || "";
         const sentenceZh = sentencePair?.[1] || "";
-        const dailySentenceEn = dailySentences?.[w.id]?.[0] || "";
         const target = isSentence ? (sentenceEn || w.word) : w.word;
         const wIrreg = !isSentence ? lookupCardIrregularVerb(w) : null;
         const stepExpected = wIrreg
@@ -1783,16 +1748,7 @@ function VirtualGrid({
         const mem = atlasMemory[w.id];
         const isMemDone = !!mem && mem.due > now && !isTyping;
         const studyLabel = studyActionLabel(mem);
-        const tileAudio = getStudyAudio(atlas, studyMode, w, sentenceEn, dailySentenceEn, accent);
-        const tileTypingAudio = getStudyAudio(
-          atlas,
-          studyMode,
-          w,
-          sentenceEn,
-          dailySentenceEn,
-          accent,
-          isSuccess,
-        );
+        const tileAudio = resolveStudyAudio(atlas, studyMode, w, sentenceEn, accent);
 
         let tileBody: React.ReactNode;
         if (isTyping) {
@@ -1807,39 +1763,27 @@ function VirtualGrid({
               <div className="tile-typing-header">
                 <span
                   className="tile-typing-hint"
-                  title={
-                    isSentence
-                      ? "Nghe lại âm thanh câu để tự gõ"
-                      : isSuccess
-                        ? "Nghe phát âm của từ vựng này"
-                        : "Nghe câu hằng ngày để đoán từ"
-                  }
+                  title={isSentence ? "Nghe lại âm thanh câu để tự gõ" : "Nghe phát âm của từ vựng này"}
                 >
                   <span
                     className="tile-typing-audio-btn"
                     role="button"
                     tabIndex={0}
-                    data-audio-kind={tileTypingAudio.kind}
-                    data-audio-url={tileTypingAudio.url ?? ""}
+                    data-audio-kind={tileAudio.kind}
+                    data-audio-url={tileAudio.url ?? ""}
                     onClick={(e) => {
                       e.stopPropagation();
-                      void play(tileTypingAudio.url, tileTypingAudio.text, tileTypingAudio.accent);
+                      void play(tileAudio.url, tileAudio.text, tileAudio.accent);
                       typingInputRef.current?.focus();
                     }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         e.stopPropagation();
-                        void play(tileTypingAudio.url, tileTypingAudio.text, tileTypingAudio.accent);
+                        void play(tileAudio.url, tileAudio.text, tileAudio.accent);
                         typingInputRef.current?.focus();
                       }
                     }}
-                    aria-label={
-                      isSentence
-                        ? "Nghe lại âm thanh câu"
-                        : isSuccess
-                          ? "Nghe phát âm của từ vựng này"
-                          : "Nghe câu hằng ngày để đoán từ"
-                    }
+                    aria-label={isSentence ? "Nghe lại âm thanh câu" : "Nghe phát âm của từ vựng này"}
                   >
                     <Volume2 size={12} /> <span>Nghe</span>
                   </span>
@@ -2002,6 +1946,8 @@ function VirtualGrid({
                         className={`tile-peek-btn tile-peek-audio-btn ${isPeekingIpa ? "is-peeking-audio" : ""}`}
                         role="button"
                         tabIndex={0}
+                        data-audio-kind={tileAudio.kind}
+                        data-audio-url={tileAudio.url ?? ""}
                         onClick={(e) => peekIpa(w, e)}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") peekIpa(w, e);
@@ -2084,8 +2030,8 @@ function VirtualGrid({
                       onKeyDown={(e) => {
                         if (e.key === "Enter") peekIpa(w, e);
                       }}
-                      title="Nghe câu hằng ngày & xem phiên âm (không hiện chữ)"
-                      aria-label="Nghe câu hằng ngày & xem phiên âm"
+                      title="Nghe phát âm từ & xem phiên âm (không hiện chữ)"
+                      aria-label="Nghe phát âm từ & xem phiên âm"
                     >
                       <Volume2 size={13} />
                     </span>
@@ -2112,7 +2058,7 @@ function VirtualGrid({
                   onKeyDown={(e) => {
                     if (e.key === "Enter") toggleTyping(w, e);
                   }}
-                  title={isTyping ? "Tắt luyện gõ" : `${studyLabel} từ này (nghe câu hằng ngày & gõ ẩn chữ)`}
+                  title={isTyping ? "Tắt luyện gõ" : `${studyLabel} từ này (nghe phát âm & gõ ẩn chữ)`}
                   aria-label={`${studyLabel} từ này`}
                 >
                   {studyLabel}
@@ -2198,7 +2144,6 @@ function VirtualList({
   hideArt,
   studyMode,
   sentences,
-  dailySentences,
   groupedDailySentences,
   onSelectWord,
   onKeepCard,
@@ -2215,7 +2160,6 @@ function VirtualList({
   hideArt: boolean;
   studyMode: StudyMode;
   sentences: Record<string, [string, string]> | null;
-  dailySentences: Record<string, [string, string]> | null;
   groupedDailySentences: Map<GrammarCategoryId, GrammarSentenceItem[]> | null;
   onSelectWord: (id: string) => void;
   onKeepCard: (id: string) => void;
@@ -2264,7 +2208,6 @@ function VirtualList({
     atlas,
     studyMode,
     sentences,
-    dailySentences,
     groupedDailySentences,
     atlasMemory,
     accent,
@@ -2297,12 +2240,11 @@ function VirtualList({
       window.clearTimeout(timerRef.current[id]);
     }
     setPeeking((prev) => ({ ...prev, [id]: true }));
-    const audio = getStudyAudio(
+    const audio = resolveStudyAudio(
       atlas,
       studyMode,
       w,
       sentences?.[w.id]?.[0] || "",
-      dailySentences?.[w.id]?.[0] || "",
       accent,
     );
     void play(audio.url, audio.text, audio.accent);
@@ -2323,12 +2265,11 @@ function VirtualList({
       window.clearTimeout(timerIpaRef.current[id]);
     }
     setPeekingIpa((prev) => ({ ...prev, [id]: true }));
-    const audio = getStudyAudio(
+    const audio = resolveStudyAudio(
       atlas,
       studyMode,
       w,
       sentences?.[w.id]?.[0] || "",
-      dailySentences?.[w.id]?.[0] || "",
       accent,
     );
     void play(audio.url, audio.text, audio.accent);
@@ -2366,7 +2307,6 @@ function VirtualList({
         const sentencePair = sentences?.[w.id];
         const sentenceEn = sentencePair?.[0] || "";
         const sentenceZh = sentencePair?.[1] || "";
-        const dailySentenceEn = dailySentences?.[w.id]?.[0] || "";
         const target = isSentence ? (sentenceEn || w.word) : w.word;
         const wIrreg = !isSentence ? lookupCardIrregularVerb(w) : null;
         const stepExpected = wIrreg
@@ -2376,16 +2316,7 @@ function VirtualList({
         const mem = atlasMemory[w.id];
         const isMemDone = !!mem && mem.due > now && !isTyping;
         const studyLabel = studyActionLabel(mem);
-        const rowAudio = getStudyAudio(atlas, studyMode, w, sentenceEn, dailySentenceEn, accent);
-        const rowTypingAudio = getStudyAudio(
-          atlas,
-          studyMode,
-          w,
-          sentenceEn,
-          dailySentenceEn,
-          accent,
-          isSuccess,
-        );
+        const rowAudio = resolveStudyAudio(atlas, studyMode, w, sentenceEn, accent);
 
         let rowBody: React.ReactNode;
         if (isTyping) {
@@ -2399,39 +2330,27 @@ function VirtualList({
             >
               <div
                 className="row-typing-hint"
-                title={
-                  isSentence
-                    ? "Nghe lại âm thanh câu để tự gõ"
-                    : isSuccess
-                      ? "Nghe phát âm của từ vựng này"
-                      : "Nghe câu hằng ngày để đoán từ"
-                }
+                title={isSentence ? "Nghe lại âm thanh câu để tự gõ" : "Nghe phát âm của từ vựng này"}
               >
                 <span
                   className="row-typing-audio-btn"
                   role="button"
                   tabIndex={0}
-                  data-audio-kind={rowTypingAudio.kind}
-                  data-audio-url={rowTypingAudio.url ?? ""}
+                  data-audio-kind={rowAudio.kind}
+                  data-audio-url={rowAudio.url ?? ""}
                   onClick={(e) => {
                     e.stopPropagation();
-                    void play(rowTypingAudio.url, rowTypingAudio.text, rowTypingAudio.accent);
+                    void play(rowAudio.url, rowAudio.text, rowAudio.accent);
                     typingInputRef.current?.focus();
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.stopPropagation();
-                      void play(rowTypingAudio.url, rowTypingAudio.text, rowTypingAudio.accent);
+                      void play(rowAudio.url, rowAudio.text, rowAudio.accent);
                       typingInputRef.current?.focus();
                     }
                   }}
-                  aria-label={
-                    isSentence
-                      ? "Nghe lại âm thanh câu"
-                      : isSuccess
-                        ? "Nghe phát âm của từ vựng này"
-                        : "Nghe câu hằng ngày để đoán từ"
-                  }
+                  aria-label={isSentence ? "Nghe lại âm thanh câu" : "Nghe phát âm của từ vựng này"}
                 >
                   <Volume2 size={13} /> <span>Nghe lại</span>
                 </span>
@@ -2634,7 +2553,8 @@ function VirtualList({
                       data-audio-kind={rowAudio.kind}
                       data-audio-url={rowAudio.url ?? ""}
                       onClick={(e) => peekIpa(w, e)}
-                      title="Nghe câu hằng ngày & xem phiên âm"
+                      title={isSentence ? "Nghe phát âm câu (không hiện chữ)" : "Nghe phát âm từ & xem phiên âm"}
+                      aria-label={isSentence ? "Nghe phát âm câu" : "Nghe phát âm từ & xem phiên âm"}
                     >
                       <Volume2 size={15} />
                     </span>
@@ -2659,7 +2579,7 @@ function VirtualList({
                       ? "Tắt luyện gõ"
                       : isSentence
                         ? `${studyLabel} câu này (gõ ẩn chữ)`
-                        : `${studyLabel} từ này (nghe câu hằng ngày & gõ ẩn chữ)`
+                        : `${studyLabel} từ này (nghe phát âm & gõ ẩn chữ)`
                   }
                   aria-label={isSentence ? `${studyLabel} câu này` : `${studyLabel} từ này`}
                 >

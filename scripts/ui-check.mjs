@@ -349,7 +349,7 @@ try {
 
   // Optional grammar on Câu Hàng ngày: picking wrong option does NOT penalize card misses,
   // while reviewing an already-learned card REQUIRES picking the right grammar before advancing stage
-  await navPage.goto(`${url}/#/atlas?mode=daily&q=${encodeURIComponent(SENTENCE_WORD)}`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.goto(`${url}/#/atlas?view=grid&mode=daily&q=${encodeURIComponent(SENTENCE_WORD)}`, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 30_000 });
   await navPage.locator(".tile-typing-btn").first().click();
   await navPage.waitForSelector("input.tile-typing-input", { timeout: 10_000 });
@@ -631,21 +631,38 @@ try {
     `rows=${totalIrregRows}, swamHits=${filteredSwamCount}, masked=${maskedCount}->${maskedAfterReveal}, sheet=${sheetWordText}`,
   );
 
-  // Verify word-mode card button shows "Học" before learning, plays daily sentence audio (ex), and noun homograph "wind" does NOT prompt V1-V2-V3
+  // Verify word-mode card button shows "Học" before learning, always plays the word's own pronunciation (uk/us)
+  // in both grid and list views (while daily mode keeps ex sentence audio), and noun homograph "wind" does NOT prompt V1-V2-V3
   await navPage.goto(`${url}/#/atlas?q=wind`, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 60_000 });
+  await navPage.evaluate(() => {
+    const w = window;
+    w.__playedAudioSrcs = [];
+    if (!w.__origAudioCtor) {
+      const Orig = w.Audio;
+      w.__origAudioCtor = Orig;
+      w.Audio = function PatchedAudio(src) {
+        if (typeof src === "string") w.__playedAudioSrcs.push(src);
+        return new Orig(src);
+      };
+    }
+  });
   const windFreshLabel = ((await navPage.locator(".tile-typing-btn").first().textContent()) || "").trim();
   const windPeekAudioKind = await navPage.locator(".tile-peek-audio-btn").first().getAttribute("data-audio-kind");
   const windPeekAudioUrl = await navPage.locator(".tile-peek-audio-btn").first().getAttribute("data-audio-url");
+  await navPage.locator(".tile-peek-audio-btn").first().click();
+  await navPage.waitForTimeout(100);
   await navPage.locator(".tile-typing-btn").first().click();
   await navPage.waitForSelector("input.tile-typing-input", { timeout: 15_000 });
   const windTypingAudioKind = await navPage.locator(".tile-typing-audio-btn").first().getAttribute("data-audio-kind");
+  const windTypingAudioUrl = await navPage.locator(".tile-typing-audio-btn").first().getAttribute("data-audio-url");
   const windIrregSteps = await navPage.locator(".tile-irreg-steps").count();
   await navPage.locator("input.tile-typing-input").first().fill("wind");
   await navPage.waitForTimeout(250);
   const windDoneCount = await navPage.locator(".tile-typing-done").count();
   const windDoneAudioKind = await navPage.locator(".tile-typing-audio-btn").first().getAttribute("data-audio-kind");
   const windDoneAudioUrl = await navPage.locator(".tile-typing-audio-btn").first().getAttribute("data-audio-url");
+  const windPlayedSrcs = await navPage.evaluate(() => window.__playedAudioSrcs || []);
   const windIrregSummary = await navPage.locator(".tile-irreg-summary").count();
   const windPosLabels = await navPage.locator(".tile-pos-choice").allTextContents();
   await navPage.locator(".tile-pos-choice", { hasText: "Danh từ" }).click();
@@ -654,21 +671,43 @@ try {
   await navPage.locator(".tile-typing-close").first().click();
   await navPage.waitForTimeout(150);
   const windAfterLabel = ((await navPage.locator(".tile-typing-btn").first().textContent()) || "").trim();
+  // Also verify list view word audio and daily mode sentence audio
+  await navPage.goto(`${url}/#/atlas?view=list&q=wind`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector(".row-peek-audio-btn", { timeout: 30_000 });
+  const listWordPeekKind = await navPage.locator(".row-peek-audio-btn").first().getAttribute("data-audio-kind");
+  const listWordPeekUrl = await navPage.locator(".row-peek-audio-btn").first().getAttribute("data-audio-url");
+  await navPage.locator(".row-typing-btn").first().click();
+  await navPage.waitForSelector(".row-typing-audio-btn", { timeout: 15_000 });
+  const listWordTypingKind = await navPage.locator(".row-typing-audio-btn").first().getAttribute("data-audio-kind");
+  const listWordTypingUrl = await navPage.locator(".row-typing-audio-btn").first().getAttribute("data-audio-url");
+  await navPage.goto(`${url}/#/atlas?view=grid&mode=daily&q=${encodeURIComponent(SENTENCE_WORD)}`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await navPage.waitForSelector('.tile[data-sentences-ready="1"]', { timeout: 60_000 });
+  const dailyPeekKind = await navPage.locator(".tile-peek-audio-btn").first().getAttribute("data-audio-kind");
+  const dailyPeekUrl = await navPage.locator(".tile-peek-audio-btn").first().getAttribute("data-audio-url");
   check(
-    "Word card uses Học/Ôn tập labels, daily sentence audio (ex) while guessing then word audio on complete, and wind (n. Gió) never forces V1-V2-V3",
+    "Word card uses Học/Ôn tập labels, plays word audio (uk/us) everywhere in grid & list while daily keeps sentence audio (ex), and wind (n. Gió) never forces V1-V2-V3",
     windFreshLabel === "Học" &&
     windAfterLabel === "Ôn tập" &&
-    windPeekAudioKind === "ex" &&
-    Boolean(windPeekAudioUrl?.includes("/audio/ex/wind.mp3")) &&
-    windTypingAudioKind === "ex" &&
+    windPeekAudioKind === "word" &&
+    Boolean(windPeekAudioUrl && /\/audio\/(?:uk|us)\/wind\.mp3/.test(windPeekAudioUrl)) &&
+    windTypingAudioKind === "word" &&
+    Boolean(windTypingAudioUrl && /\/audio\/(?:uk|us)\/wind\.mp3/.test(windTypingAudioUrl)) &&
     windDoneAudioKind === "word" &&
     Boolean(windDoneAudioUrl && /\/audio\/(?:uk|us)\/wind\.mp3/.test(windDoneAudioUrl)) &&
+    windPlayedSrcs.length >= 3 &&
+    windPlayedSrcs.every((src) => /\/audio\/(?:uk|us)\/wind\.mp3/.test(src)) &&
+    listWordPeekKind === "word" &&
+    Boolean(listWordPeekUrl && /\/audio\/(?:uk|us)\/wind\.mp3/.test(listWordPeekUrl)) &&
+    listWordTypingKind === "word" &&
+    Boolean(listWordTypingUrl && /\/audio\/(?:uk|us)\/wind\.mp3/.test(listWordTypingUrl)) &&
+    dailyPeekKind === "ex" &&
+    Boolean(dailyPeekUrl?.includes(`/audio/ex/${SENTENCE_WORD}.mp3`)) &&
     windIrregSteps === 0 &&
     windDoneCount === 1 &&
     windIrregSummary === 0 &&
     windPosLabels.includes("Danh từ") &&
     windPosOk.includes("Danh từ"),
-    JSON.stringify({ windFreshLabel, windAfterLabel, windPeekAudioKind, windPeekAudioUrl, windTypingAudioKind, windDoneAudioKind, windDoneAudioUrl, windIrregSteps, windDoneCount, windIrregSummary, windPosLabels, windPosOk }),
+    JSON.stringify({ windFreshLabel, windAfterLabel, windPeekAudioKind, windPeekAudioUrl, windTypingAudioKind, windTypingAudioUrl, windDoneAudioKind, windDoneAudioUrl, windPlayedSrcs, listWordPeekKind, listWordPeekUrl, listWordTypingKind, listWordTypingUrl, dailyPeekKind, dailyPeekUrl, windIrregSteps, windDoneCount, windIrregSummary, windPosLabels, windPosOk }),
   );
 
   // Verify outer POS badges are hidden, irregular verbs require sequential V1 -> V2 -> V3 before passing,
